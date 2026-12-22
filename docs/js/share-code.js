@@ -1,0 +1,159 @@
+// A workout as a short text for QR codes and links. No screens here, so tools/test-share.mjs can check it.
+//
+// The text is a row of digits from 0 to 31, written 0-9 A-V, which QR codes store compactly and links leave alone:
+//   version, kind, the workout, then 3 digits to check that nothing is missing.
+// Kinds: 1 guided, 2 logged. A new kind gets the next number. Older apps then say to update.
+// Whole numbers are 4 bits per digit, lowest first, plus 16 while there's more. Text uses the letters below.
+// Exercises are written by id. Never change an id that has been released, or old codes stop working.
+import { EX } from './exercises.js';
+import { describe } from './planner.js';
+import { GEAR, move, autoName } from './moves.js';
+
+export const PAGE = 'https://siah2x.github.io/myworkout/';
+const VERSION = 1, KINDS = { guided: 1, log: 2 };
+const SIGNS = '0123456789&’,.+/():\'!?%×°#“”"–…'; // only add at the end, up to 32
+const BLOCKS = ['', 'Warm-up', 'Cool-down', 'Main circuit', 'Intervals', 'Steady round', 'Mobility', 'Arms finisher', 'Chest finisher', 'Back finisher', 'Core finisher', 'Legs finisher', 'Glutes finisher']; // same here
+const PICTURE = /^\p{Extended_Pictographic}[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Mn}\u200d]*$/u;
+const TRACKS = ['t', 'd', 's'], LIMIT = { items: 40, sets: 30, blocks: 12, steps: 500, digits: 6000 };
+const SETS = 1, SECS = 2, DIST = 4, GEARED = 8, MINE = 16, KNOWN_FLAGS = 31;
+
+/** Why a code can't be used: other (not one of ours), part (damaged or cut off), newer (needs an update). */
+class Stop extends Error { constructor(why) { super(why); this.why = why; } }
+
+function writer() {
+  const d = [], w = {
+    d, put(v) { d.push(v); },
+    int(v) { v = Math.max(0, Math.round(v) || 0); do { const lo = v % 16; v = Math.floor(v / 16); d.push(v ? lo + 16 : lo); } while (v); },
+    text(s, max = 50) {
+      for (const c of [...s].slice(0, max)) {
+        const low = c.toLowerCase(), k = low.length === 1 ? low.charCodeAt(0) - 96 : 0, sign = SIGNS.indexOf(c);
+        if (k >= 1 && k <= 26) { if (c !== low) d.push(28); d.push(k); }
+        else if (c === ' ') d.push(27); else if (c === '-') d.push(29); else if (sign >= 0) d.push(30, sign); else { d.push(31); w.int(c.codePointAt(0)); }
+      }
+      d.push(0);
+    },
+  };
+  return w;
+}
+function reader(d) {
+  let at = 0;
+  const r = {
+    get() { if (at >= d.length) throw new Stop('part'); return d[at++]; },
+    int(max = 1e6) { let v = 0, k = 1; for (let i = 0; ; i++) { if (i > 7) throw new Stop('part'); const x = r.get(); v += x % 16 * k; k *= 16; if (x < 16) return Math.min(v, max); } },
+    /** A count of things that follow. More than the limit means the code isn't right. */
+    count(max) { const n = r.int(); if (n > max) throw new Stop('part'); return n; },
+    text(max) {
+      let s = '', n = 0;
+      for (let c = r.get(); c; c = r.get()) {
+        if (++n > 200) throw new Stop('part');
+        if (c <= 26) s += String.fromCharCode(96 + c); else if (c === 27) s += ' '; else if (c === 28) s += String.fromCharCode(64 + r.get() % 27); else if (c === 29) s += '-'; else if (c === 30) s += SIGNS[r.get()] ?? '';
+        else { const p = r.int(2e6); s += p > 0x10ffff ? '' : String.fromCodePoint(p); }
+      }
+      return clean(s, max);
+    },
+  };
+  return r;
+}
+/** Drops characters that could hide or reorder text, and piles of accents. */
+const clean = (s, max) => [...s.replace(/[\p{Cc}\p{Cs}\p{Co}\u200b\u200e\u200f\u2028-\u202e\u2060-\u206f\ufeff]/gu, '').replace(/(\p{Mn}{2})\p{Mn}+/gu, '$1').replace(/\s+/g, ' ').trim()].slice(0, max).join('');
+const check = d => { let h = 7; for (const x of d) h = (h * 37 + x + 1) % 32749; return [h % 32, Math.floor(h / 32) % 32, Math.floor(h / 1024)]; };
+const between = (v, a, b) => Math.min(b, Math.max(a, v));
+
+const builtIn = id => { const m = move(id); return m && !m.mine ? m : null; };
+/** An activity someone made themselves. Its id isn't sent, because it holds the time it was made. */
+function own(e) {
+  if (e.mine) return e.mine;
+  const m = move(e.id); return { name: e.name, icon: m?.icon || '🏅', t: m?.t ?? (e.sets?.length ? 's' : e.m ? 'd' : 't'), met: (m?.met ?? e.met ?? [3, 5, 7])[1] };
+}
+const filled = e => (e.sets ?? []).filter(s => s.r || s.s || s.kg);
+
+function writeGuided(w, x) {
+  w.int(x.blocks.length);
+  for (const b of x.blocks) {
+    const known = BLOCKS.indexOf(b.name, 1); if (known > 0) w.int(known); else { w.int(0); w.text(b.name, 40); }
+    w.int(b.rounds); w.int(b.rest); w.int(b.roundRest ?? 0); w.int(b.items.length);
+    for (const i of b.items) { w.text(i.ex); w.int((i.secs || i.reps) * 2 + (i.secs ? 1 : 0)); }
+  }
+}
+function writeLog(w, x, loads) {
+  const weigh = kg => w.int(loads ? (kg || 0) * 100 : 0);
+  w.int(x.items.length);
+  for (const e of x.items) {
+    const sets = filled(e), mine = e.mine || !builtIn(e.id), groups = [];
+    w.int((sets.length ? SETS : 0) + (e.secs ? SECS : 0) + (e.m ? DIST : 0) + (e.gear?.length ? GEARED : 0) + (mine ? MINE : 0)); w.int(e.eff ?? 1);
+    if (mine) { const o = own(e); w.text(o.name, 40); w.text(o.icon); w.int(TRACKS.indexOf(o.t)); w.int(o.met * 10); } else w.text(e.id);
+    for (const s of sets) { const g = groups.at(-1); if (g && g.s.r === s.r && g.s.s === s.s && (!loads || g.s.kg === s.kg)) g.n++; else groups.push({ s, n: 1 }); }
+    if (sets.length) { w.int(groups.length); for (const { s, n } of groups) { const kg = loads && s.kg; w.put((s.r ? 1 : 0) + (s.s ? 2 : 0) + (kg ? 4 : 0)); w.int(n); if (s.r) w.int(s.r); if (s.s) w.int(s.s); if (kg) weigh(s.kg); } }
+    if (e.secs) w.int(e.secs); if (e.m) w.int(e.m);
+    if (e.gear?.length) { w.int(e.gear.length); for (const g of e.gear) { const known = GEAR[g.g] ? g.g : 'other'; w.text(known); if (known === 'other') { w.text(g.name || 'Gear', 30); w.put(g.worn ? 1 : 0); } weigh(g.kg); } }
+  }
+}
+/**
+ * Makes the text for a workout: { kind: 'guided', name, blocks } or { kind: 'log', name, items }.
+ * Only what's named here is written, so notes, calories, dates and people's details never are. Null if the workout is too long to send at all.
+ */
+export function pack(x, { loads = true } = {}) {
+  const w = writer(); w.put(VERSION); w.put(KINDS[x.kind]); w.text(x.name ?? '');
+  if (x.kind === 'guided') writeGuided(w, x); else { if (x.items.length > LIMIT.items) return null; writeLog(w, x, loads); }
+  if (w.d.length > LIMIT.digits) return null;
+  return [...w.d, ...check(w.d)].map(v => v.toString(32)).join('').toUpperCase();
+}
+
+function readGuided(r, name) {
+  const blocks = []; let steps = 0;
+  for (let n = r.count(LIMIT.blocks); n > 0; n--) {
+    const k = r.int(), b = { name: k ? BLOCKS[k] : r.text(40) || 'Exercises', rounds: between(r.int(), 1, 20), rest: r.int(600) }, rr = r.int(600); if (!b.name) throw new Stop('newer');
+    if (b.rounds > 1 && rr) b.roundRest = rr;
+    b.items = Array.from({ length: r.count(30) }, () => {
+      const ex = r.text(30), v = r.int(Infinity), timed = v % 2 === 1, a = Math.floor(v / 2); if (!Object.hasOwn(EX, ex)) throw new Stop('newer');
+      return { ex, ...(timed ? { secs: between(a, 5, 3600) } : { reps: between(a, 1, 500) }) };
+    });
+    steps += b.rounds * b.items.length; if (b.items.length) blocks.push(b);
+  }
+  if (!blocks.length || steps > LIMIT.steps) throw new Stop('part');
+  const w = { kind: 'guided', name: name || 'Workout', blocks }; return { ...w, focus: describe(w) };
+}
+function readLog(r, name) {
+  const items = Array.from({ length: r.count(LIMIT.items) }, () => {
+    const has = r.int(), eff = r.int(2), e = { id: '', name: '', sets: [], secs: 0, m: 0, eff, gear: [], note: '' }; if (has > KNOWN_FLAGS) throw new Stop('newer');
+    if (has & MINE) { e.name = r.text(40) || 'Activity'; const icon = r.text(6), t = TRACKS[r.int()], met = between(r.int() / 10, 1, 20); if (!t) throw new Stop('newer'); e.mine = { name: e.name, icon: PICTURE.test(icon) ? icon : '🏅', t, met }; }
+    else { e.id = r.text(30); const m = builtIn(e.id); if (!m) throw new Stop('newer'); e.name = m.name; }
+    if (has & SETS) for (let n = r.count(LIMIT.sets); n > 0; n--) {
+      const k = r.get(), times = r.count(LIMIT.sets - e.sets.length), s = {}; if (k > 7) throw new Stop('newer');
+      if (k & 1) s.r = r.int(5000); if (k & 2) s.s = r.int(86400); if (k & 4) s.kg = r.int(200000) / 100;
+      for (let i = 0; i < times; i++) e.sets.push({ ...s });
+    }
+    if (has & SECS) e.secs = r.int(172800); if (has & DIST) e.m = r.int(1e6);
+    if (has & GEARED) for (let n = r.count(12); n > 0; n--) { const g = r.text(10), o = g === 'other' ? { name: r.text(30) || 'Gear', worn: r.get() === 1 } : {}, kg = r.int(70000) / 100; if (g !== 'other' && !Object.hasOwn(GEAR, g)) throw new Stop('newer'); e.gear.push({ g, ...o, kg }); }
+    return e;
+  });
+  if (!items.length) throw new Stop('part');
+  return { kind: 'log', name: name || autoName(items), items };
+}
+/** Reads the text of a workout from any source. Copies known fields only, within limits. Returns { w } or { why }. */
+export function unpack(text) {
+  const d = [...text].map(c => parseInt(c, 32)); if (d.length > LIMIT.digits + 3 || d.some(Number.isNaN)) return { why: 'other' };
+  try {
+    if (d.length < 8) throw new Stop('part'); if (d[0] > VERSION) throw new Stop('newer');
+    const body = d.slice(0, -3); if (check(body).some((v, i) => v !== d[body.length + i])) throw new Stop('part');
+    if (!Object.values(KINDS).includes(d[1])) throw new Stop('newer');
+    const r = reader(body.slice(2)), name = r.text(50);
+    return { w: d[1] === KINDS.guided ? readGuided(r, name) : readLog(r, name) }; // anything after the workout is ignored, so later versions can add to the end
+  } catch (e) { if (e instanceof Stop) return { why: e.why }; throw e; }
+}
+
+export const linkFor = code => `${PAGE}#w=${code}`;
+/** The workout in a scanned code, a link, or a message with a link in it. The link is only read, never opened. */
+export function readCode(text) {
+  const t = String(text ?? '').trim(), m = t.match(/myworkout\/?(?:index\.html)?(?:\?[^#\s]*)?#w=([0-9a-v]+)/i) ?? t.match(/^#?w=([0-9a-v]+)$/i);
+  return m ? unpack(m[1]) : { why: 'other' };
+}
+/** The same for the same contents, whatever the workout is called, so adding it twice can be noticed. */
+export function idFor(w) {
+  let a = 0x811c9dc5, b = 0x1b873593; for (const c of pack({ ...w, name: '' }) ?? JSON.stringify(w)) { const k = c.charCodeAt(0); a = Math.imul(a ^ k, 0x01000193); b = Math.imul(b ^ k, 0x85ebca6b) ^ b >>> 13; }
+  return `s-${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`;
+}
+
+const plain = o => o && typeof o === 'object' && !Array.isArray(o);
+/** Whether the saved list in a backup is damaged. */
+export const badShared = l => l != null && (!Array.isArray(l) || l.some(w => !plain(w) || typeof w.id !== 'string' || typeof w.name !== 'string' || !(w.kind === 'guided' ? Array.isArray(w.blocks) && w.blocks.length && w.blocks.every(b => plain(b) && Array.isArray(b.items) && b.items.length) : w.kind === 'log' && Array.isArray(w.items) && w.items.length && w.items.every(e => plain(e) && typeof e.name === 'string' && Array.isArray(e.sets) && Array.isArray(e.gear) && (!e.mine || plain(e.mine))))));

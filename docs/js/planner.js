@@ -71,7 +71,7 @@ export function item(x, exp, secs = 0) {
 }
 
 const lowList = w => { const seen = []; for (const b of w.blocks) if (!UNSCALED.has(b.name)) for (const i of b.items) if (!seen.includes(i.ex)) seen.push(i.ex); return seen; };
-const describe = w => { const s = lowList(w).slice(0, 3).map(id => EX[id].name.toLowerCase()).join(', '); return s.charAt(0).toUpperCase() + s.slice(1); };
+export const describe = w => { const s = lowList(w).slice(0, 3).map(id => EX[id].name.toLowerCase()).join(', '); return s.charAt(0).toUpperCase() + s.slice(1); };
 
 function build(type, id, name, prefs, goal, pick) {
   const calm = type === 'mobility' || type === 'recovery', { exp } = prefs, mins = calm ? Math.min(prefs.mins, 25) : prefs.mins, e = goal === 'gentle' ? 1 : exp, taken = new Set(), short = mins <= 12;

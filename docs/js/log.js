@@ -8,6 +8,7 @@ import { EX } from './exercises.js';
 import { weightSheet } from './progress.js';
 import { foodFrom } from './food.js';
 import { startAgain } from './workouts.js';
+import { shareWorkout } from './share.js';
 
 const POPULAR = ['walk', 'run', 'bike', 'weights', 'squat', 'pushup', 'yoga', 'swim'];
 const FEEL = { easy: 'Too easy', right: 'Just right', hard: 'Too hard' };
@@ -276,12 +277,14 @@ screens.past = {
       ${h.items?.length ? html`<div class="card list">${h.items.map(e => { const m = move(e.id), pace = paceText(e, m, u); return html`<div class="li">${tile(m)}<span class="grow"><span class="strong">${e.name}</span><br><span class="small muted">${[entryText(e, u, m), pace, e.eff != null && EFFORT[e.eff] ? `${EFFORT[e.eff].toLowerCase()} effort` : ''].filter(Boolean).join(' · ')}</span>${e.note ? html`<br><span class="small">“${e.note}”</span>` : ''}</span><span>${e.kcal ? `${e.own ? '' : '~'}${int(e.kcal)}` : ''}</span></div>`; })}</div>` : ''}
       ${h.gear?.length ? html`<p>With ${gearText(h.gear, u)}.</p>` : ''}${h.feel ? html`<p>It felt ${FEEL[h.feel].toLowerCase()}.</p>` : ''}${h.note ? html`<p class="card">${h.note}</p>` : ''}
       ${again ? html`<button class="btn fill wide" data-do="again">${icon('repeat')}Do it again</button>` : ''}
+      ${again ? html`<button class="btn line wide" data-do="code">${icon('qr')}Share your workout</button>` : ''}
       ${h.log ? html`<button class="btn line wide" data-do="edit">${icon('edit')}Edit</button>` : html`<div class="row gap8 wrap"><button class="btn line sm grow" data-do="gear">${icon('plus')}${h.gear?.length ? 'Change gear' : 'I wore extra weight'}</button><button class="btn line sm grow" data-do="own">${icon('flame')}My own calories</button></div>`}
       <button class="btn danger wide" data-do="del">${icon('trash')}Delete</button></div></div>`;
   },
   do: {
     again(_, { id }) { const h = S.history.find(x => x.id === id); if (h.log) logAgain(h); else startAgain(h.workout); },
     share(_, { id }) { share({ text: `${shareText(S.history.find(x => x.id === id))} 💪` }); },
+    code(_, { id }) { const h = S.history.find(x => x.id === id); shareWorkout(h.log ? { kind: 'log', name: h.named ? h.name : '', items: h.items } : workout(h.workout)); },
     edit(_, { id }) { const h = S.history.find(x => x.id === id); go('log', { d: { ...blank(), ...structuredClone(h), name: h.named ? h.name : '', note: h.note ?? '', items: h.items.map(reopen), total: h.total ?? 0, own: h.own ?? 0, open: h.items.length === 1 ? 0 : -1 } }); },
     async gear(_, { id }) { const h = S.history.find(x => x.id === id); if (await wearing(h)) refresh(); },
     async own(_, { id }) { const h = S.history.find(x => x.id === id), v = await askKcal(h.own, h.auto ?? h.kcal, 'this workout'); if (v == null) return; h.auto ??= h.kcal; h.own = v; h.kcal = v || worked(h); save(); refresh(); },
@@ -307,11 +310,12 @@ useAdd(async () => {
   const d = S.draft?.items.length ? S.draft : null, act = (v, ic, t, s = '') => html`<button class="pick" data-do="a" data-v="${v}">${icon(ic)}<span class="grow"><span class="strong">${t}</span>${s ? html`<br><span class="small muted">${s}</span>` : ''}</span></button>`;
   const a = await sheet('Add to your log', html`<button class="btn sand big wide" data-do="a" data-v="log">${icon('move')}${d ? 'Go on with your workout' : 'Log a workout'}</button>
     <div class="chips slide">${usuals(6).map(m => html`<button class="chip" data-do="a" data-v="quick" data-id="${m.id}">${m.icon ? `${m.icon} ` : ''}${m.name}</button>`)}</div>
+    ${act('code', 'qr', 'Scan a workout', 'From the code on a friend’s phone')}
     <div class="two"><label class="pick" style="cursor:pointer">${icon('camera')}<span class="strong">Food photo</span><input class="sr" type="file" accept="image/*" capture="environment" name="photo"></label>${act('search', 'search', 'Search food')}${act('scan', 'barcode', 'Barcode')}${act('type', 'edit', 'Type food')}${act('weight', 'scale', 'Weight')}${act('water', 'drop', 'Glass of water', plural(S.water[dayStr()] ?? 0, 'today', 'today'))}</div>`, {
     a: (b, c) => c({ do: b.dataset.v, id: b.dataset.id }), 'change:photo': (el, c) => { const f = el.files?.[0]; if (f) c({ do: 'photo', f }); },
   });
   if (!a) return;
-  if (a.do === 'log') startLog(); else if (a.do === 'quick') startLog(a.id); else if (a.do === 'weight') weightSheet();
+  if (a.do === 'log') startLog(); else if (a.do === 'quick') startLog(a.id); else if (a.do === 'code') go('scancode'); else if (a.do === 'weight') weightSheet();
   else if (a.do === 'water') { const t = dayStr(), n = clamp((S.water[t] ?? 0) + 1, 0, 30); S.water[t] = n; save(); refresh(); toast(`${plural(n, 'glass', 'glasses')} of water today`, 'Undo', () => { S.water[t] = n - 1; save(); refresh(); }); }
   else foodFrom(a.do, a.f);
 });

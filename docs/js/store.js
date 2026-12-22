@@ -4,6 +4,7 @@ import { EX } from './exercises.js';
 import { phaseOf, makePlan, makeExtras } from './planner.js';
 import { useMine } from './moves.js';
 import { suggest } from './body.js';
+import { badShared } from './share-code.js';
 import { clamp } from './ui.js';
 
 // The storage names, and MyWorkout in old files, are from before the app was renamed. Changing them would lose people's logs.
@@ -19,6 +20,7 @@ const fresh = () => ({
   plan: null, oldPlan: null, extras: null, weekGoal: 3,
   settings: { voice: true, countReps: true, beeps: true, prepSecs: 10, tempo: {}, level: {}, load: '' },
   history: [], draft: null, favs: [], myMoves: [], lastGear: {},
+  shared: [], // workouts from friends, newest first. A new plan leaves them alone
   swaps: {}, skips: {}, meals: [], myFoods: [], lastPortion: {}, weights: [], water: {}, hidden: {}, backupAt: '', who: '', sentAt: '',
 });
 const merge = (a, b) => { for (const k in b) if (b[k] !== undefined) a[k] = b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && a[k] && typeof a[k] === 'object' && !Array.isArray(a[k]) ? merge(a[k], b[k]) : b[k]; return a; };
@@ -44,7 +46,8 @@ export function checkBackup(d) {
   if (x.history.some(h => !plain(h) || typeof h.day !== 'string' || badItems(h.items) || (h.log && !h.items?.length) || badItems(h.gear?.map(g => ({ name: '', ...g }))))) return 'The workouts in this backup are damaged.';
   if (x.draft && (!plain(x.draft) || !Array.isArray(x.draft.items) || badItems(x.draft.items))) return 'The unfinished workout in this backup is damaged.';
   if (x.meals.some(m => !plain(m) || !Array.isArray(m.items) || typeof m.day !== 'string')) return 'The meals in this backup are damaged.';
-  if (badPlan(x.plan) || badPlan(x.oldPlan) || badWorkouts(x.extras)) return 'The plan in this backup uses exercises this version doesn’t have. Update the app first.';
+  if (badShared(x.shared)) return 'The workouts from friends in this backup are damaged.';
+  if (badWorkouts(x.shared?.filter(w => w.kind === 'guided')) || badPlan(x.plan) || badPlan(x.oldPlan) || badWorkouts(x.extras)) return 'The plan in this backup uses exercises this version doesn’t have. Update the app first.';
   return '';
 }
 
@@ -53,7 +56,7 @@ export const suggested = () => suggest(S.you, S.goal, S.target.cut);
 
 // plan on or off
 export function newPlan() {
-  S.plan = makePlan({ goal: S.goal, prefs: S.prefs }); S.oldPlan = null; S.settings.level = {};
+  S.plan = makePlan({ goal: S.goal, prefs: S.prefs }); S.oldPlan = null; S.settings.level = Object.fromEntries(Object.entries(S.settings.level).filter(([id]) => S.shared.some(w => w.id === id)));
   const t = dayStr(); for (const d in S.swaps) if (d >= t) delete S.swaps[d];
   save();
 }
@@ -65,14 +68,14 @@ export function planBack() { const t = dayStr(); S.plan = { ...S.oldPlan, made: 
 // workouts
 export const LV = [.5, 2];
 export const guided = () => S.plan?.extras ?? S.extras ?? [];
-export const allWorkouts = () => [...(S.plan?.workouts ?? []), ...guided()];
+export const allWorkouts = () => [...(S.plan?.workouts ?? []), ...guided(), ...S.shared.filter(w => w.kind === 'guided')];
 export const workout = id => allWorkouts().find(w => w.id === id);
 export const usual = id => S.settings.level[id] ?? 1;
 export const setLevel = (id, v) => { S.settings.level[id] = Math.round(clamp(v, ...LV) * 100) / 100; save(); };
 /** The day's workout after any swap, or null on a rest day or without a plan. */
 export function planned(day) {
   if (!S.plan) return null;
-  const base = S.plan.week[new Date(day + 'T12:00').getDay() || 7], sw = S.swaps[day], w = workout(sw?.to ?? base);
+  const base = S.plan.week[new Date(day + 'T12:00').getDay() || 7], sw = workout(S.swaps[day]?.to) && S.swaps[day], w = workout(sw?.to ?? base);
   return w ? { w, base: workout(base), swap: sw } : null;
 }
 /** Usual level, times the 4-week cycle, plus any one-off from Swap. */

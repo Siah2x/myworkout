@@ -26,7 +26,8 @@ export function tab(name, p = {}) { leave(); const extra = stack.length - 1; sta
 const focusTitle = () => { const h = $('#screen h1'); if (h) { h.tabIndex = -1; h.style.outline = 'none'; h.focus({ preventScroll: true }); } };
 
 let skipPops = 0;
-addEventListener('popstate', () => {
+addEventListener('popstate', e => {
+  if (!e.state) return; // a link to this page was opened, nobody went back
   if (skipPops) { skipPops--; return; }
   const open = document.querySelector('dialog[open]');
   const c = top(), hold = open || screens[c.name].hold?.(c.p);

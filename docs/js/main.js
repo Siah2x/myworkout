@@ -9,12 +9,13 @@ import './player.js';
 import './food.js';
 import './progress.js';
 import './friends.js';
+import { isLink } from './share.js';
 import { installed } from './settings.js';
 import { playing } from './player.js';
 
 load();
 useTempo(id => tempoOf(id, S.settings.tempo));
-start(location.hash === '#friends' ? 'friends' : S.ready ? 'home' : installed() ? 'hello' : 'install');
+start(location.hash === '#friends' ? 'friends' : isLink(location.hash) ? 'opened' : S.ready ? 'home' : installed() ? 'hello' : 'install');
 addEventListener('pagehide', save);
 if (S.ready) navigator.storage?.persist?.().catch(() => {});
 

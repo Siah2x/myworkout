@@ -40,6 +40,7 @@ With or without a plan, you can:
 - Add a weighted vest, ankle weights, a backpack or other gear to each activity, in pounds or kilograms
 - See roughly how many calories each activity burned
 - Repeat, edit or delete past workouts
+- Share a workout as a QR code or a link, and scan a friend's to add it to yours
 - Log food by photo, barcode, search or typing
 - Follow a daily calorie target. You can change the deficit or type your own numbers
 - Track your weight, and get short tips based on fixed rules
@@ -47,6 +48,8 @@ With or without a plan, you can:
 Calories burned are the activity's usual effort (MET) times your weight times the time it took. Weight you wear counts like body weight. Weight you hold or lift is only noted. You can type in your own number, for example from a watch. Burned calories are never added to your food target.
 
 Food photos are recognized on your phone, and the app only suggests a dish name. You confirm the food and the portion, and the calories come from a table. It's often wrong on mixed plates. Don't use it to check for allergens.
+
+To share a workout, open it and tap Share your workout. Your friend opens Hourglass, taps + and Scan a workout, and points the camera at your screen. They see what's in it before they add it. If they're not with you, send the link or a picture of the code instead. On an iPhone, the Camera app opens these codes in the browser, which can't add anything to the app on the Home Screen, so scan from inside the app or copy the link and paste it there.
 
 All calorie numbers are estimates, and none of this is medical advice.
 
@@ -57,6 +60,8 @@ There's no account and no server. Your log and photos stay on your device, so sa
 I can't see anyone's log unless they send it to me. Settings > Send my log makes a file with the last 90 days of whatever you switch on: workouts, food, weight. You choose how to send it. Your first name and goal are always in the file. Photos, age, height and sex never are.
 
 To read logs people have sent you, open https://siah2x.github.io/myworkout/#friends or go to Settings > Friends' logs.
+
+A workout's QR code or link contains only that workout. For a guided one, that's its name, exercises, reps, times and rests. For one you logged, it's the name, activities, sets, reps, times, distances, effort, gear and weights. You can switch the weights off. Your name, body weight, age, calories, dates and notes are never in it. If you type something personal as the workout's name or the name of your own activity, that is. The workout is in the link itself, after the `#`, which browsers don't send to the site. Anyone who has the code or link can read it.
 
 Barcode numbers and product searches go to Open Food Facts when you use them.
 
@@ -70,6 +75,7 @@ node tools/build-foods.mjs     rebuild the food table from tools/foods.txt
 node tools/test-planner.mjs    check generated plans
 node tools/test-log.mjs        check activities, gear and calories burned
 node tools/test-food.mjs       check barcodes and food search
+node tools/test-share.mjs      check workout codes, and making and reading QR codes
 node tools/release.mjs         run before every push, or phones keep the old version
 ```
 
