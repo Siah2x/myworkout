@@ -4,6 +4,7 @@ import { tempoOf } from './planner.js';
 import { start } from './nav.js';
 import { useTempo, toast } from './ui.js';
 import './workouts.js';
+import './log.js';
 import './player.js';
 import './food.js';
 import './progress.js';

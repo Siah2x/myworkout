@@ -1,12 +1,14 @@
 // Workout player. One clock drives the figure, counters, voice and beeps.
-import { S, save, usual, setLevel, workout } from './store.js';
+import { S, APP, save, usual, setLevel, workout, kgOn } from './store.js';
 import { EX } from './exercises.js';
-import { draw, poseAt, phase, cycle, repsPerCycle } from './rig.js';
+import { draw, poseAt, phase, repsPerCycle } from './rig.js';
 import { planSteps, stepSecs, tempoOf, targetText, paceOf } from './planner.js';
 import { dayStr, hhmm } from './dates.js';
-import { screens, replace, refresh, tab } from './nav.js';
-import { $, html, icon, fig, figColors, sheet, share, toast, plural, animate } from './ui.js';
+import { screens, refresh, tab } from './nav.js';
+import { $, html, icon, glass, figColors, sheet, share, toast, plural } from './ui.js';
+import { level } from './glass.js';
 import { tempoSliders, tempoHandlers } from './workouts.js';
+import { wearing } from './log.js';
 
 // sound
 let ac;
@@ -70,7 +72,7 @@ function tick(dt) {
 }
 function record(full) {
   if (E.saved) return;
-  E.saved = { id: E.at.getTime(), day: dayStr(E.at), time: hhmm(E.at), workout: E.w.id, name: E.w.name, secs: Math.round(E.active), n: E.finished.size, completed: full, kcal: S.you.kg ? Math.round(E.met / 3600 * S.you.kg) : 0, level: E.level, diff: E.diff, swapFor: E.swapFor, feel: '' };
+  E.saved = { id: E.at.getTime(), day: dayStr(E.at), time: hhmm(E.at), workout: E.w.id, name: E.w.name, secs: Math.round(E.active), n: E.finished.size, completed: full, kcal: Math.round(E.met / 3600 * kgOn(dayStr(E.at))), level: E.level, diff: E.diff, swapFor: E.swapFor, feel: '' };
   S.history.push(E.saved); if (full) delete S.skips[E.saved.day]; save();
 }
 function finish() {
@@ -94,9 +96,9 @@ function frame() {
       <div class="grow"><div class="strong">${E.i === 0 ? E.w.name : `Exercise ${x.number} of ${E.work.length}`}</div><div class="small muted">${x.block}${x.rounds > 1 ? ` · round ${x.round} of ${x.rounds}` : ''}</div></div>
       <div class="strong num" style="font-size:20px;padding-right:12px"><span id="left"></span> left</div></header>
     <div class="meter"><i id="all"></i></div>
-    <div class="stage"><canvas id="fig" role="img" aria-label="${ex.name}"></canvas>${rest ? html`<span class="tag">Next up</span>` : ''}</div>
-    ${rest ? html`<div class="read"><h3 class="teal">${s.label}</h3><div class="num big teal" id="big"></div><h2>${ex.name} · ${targetText(x)}</h2>
-        <div class="row" style="margin:12px 0"><button class="btn line sm" data-do="more">+20 s</button><button class="btn soft sm" data-do="next">Skip rest</button></div></div>`
+    <div class="stage fig-box"><canvas id="fig" role="img" aria-label="${ex.name}"></canvas>${rest ? html`<span class="tag">Next up</span>` : ''}</div>
+    ${rest ? html`<div class="read"><div class="resting">${glass(0, { cls: 'run' })}<div><h3>${s.label}</h3><div class="num big" id="big"></div></div></div><h2>${ex.name} · ${targetText(x)}</h2>
+        <div class="row gap8"><button class="btn line sm" data-do="more">+20 s</button><button class="btn soft sm" data-do="next">Skip rest</button></div></div>`
       : html`<div class="read"><h1>${ex.name}</h1><div class="small muted">${ex.muscles}</div><div><span class="num big" id="big"></span>${s.reps ? html`<span class="num of"> / ${s.reps}</span>` : ''}</div>
         <div class="cue" id="cue"></div><div class="meter" style="width:220px;margin:4px 0 0"><i id="seg"></i></div>
         <button class="btn text sm" data-do="tempo">${icon('speed')}${ex.fast || s.secs ? `Pace: ${paceOf(ex.id, tempo(ex.id))} a minute` : ex.knobs.map(k => `${k.label} ${tempo(ex.id)[k.key]} s`).join(' · ')}</button></div>`}
@@ -111,7 +113,7 @@ function paintLive() {
   set('left', fmt(total - before - E.t)); els.all.style.width = `${Math.min(100, (before + E.t) / total * 100)}%`;
   E.idle = (E.idle ?? 0) + 1 / 60;
   draw(els.fig, ex, poseAt(ex, tp, rest ? E.idle : E.t), figColors(els.fig));
-  if (rest) set('big', fmt(d - E.t));
+  if (rest) { set('big', fmt(d - E.t)); els.sand ??= $('.resting .glass', el); els.sand.style.setProperty('--k', level(E.t / d).toFixed(3)); }
   else {
     const ph = phase(ex, tp, E.t), seg = ex.seg[ph.seg], hold = seg.k === 'hold', cue = seg.cue || ex.cue;
     set('big', s.secs ? fmt(d - E.t) : String(Math.min(s.reps, ph.reps + 1)));
@@ -131,10 +133,11 @@ const FEEL = [['easy', 'Too easy'], ['right', 'Just right'], ['hard', 'Too hard'
 function doneView() {
   const h = E.saved, pct = Math.round(usual(E.w.id) * 100);
   const said = !h.feel ? '' : h.diff && h.diff !== 'usual' ? `Saved. Today was a one-off difficulty, so ${h.name} stays where it was.` : h.feel === 'right' ? 'Great. The targets stay where they are.' : `Got it. Next time ${h.name} will be a bit ${h.feel === 'easy' ? 'harder' : 'easier'} (${pct}% of the starting plan).`;
-  return html`<div class="scroll"><div class="col center" style="min-height:100%;justify-content:center;gap:22px;padding-top:calc(var(--top) + 20px)">
-    <div><h3 class="blue">${h.completed ? 'Workout complete' : 'Workout ended early'}</h3><h1 style="font-size:42px">${h.name}</h1></div>
-    <div class="row"><div class="stat"><span class="num">${fmt(h.secs)}</span><span class="small">time</span></div><div class="stat"><span class="num">${h.n}</span><span class="small">exercises</span></div>${h.kcal ? html`<div class="stat"><span class="num">~${h.kcal}</span><span class="small">kcal, rough</span></div>` : ''}</div>
+  return html`<div class="scroll"><div class="col center finish">${glass(h.completed ? 1 : .6, { cls: 'pour' })}
+    <div><h3 class="accent">${h.completed ? 'Workout complete' : 'Workout ended early'}</h3><h1>${h.name}</h1></div>
+    <div class="row"><div class="stat"><span class="num">${fmt(h.secs)}</span><span class="small">time</span></div><div class="stat"><span class="num">${h.n}</span><span class="small">exercises</span></div>${h.kcal ? html`<div class="stat"><span class="num burnt">~${h.kcal}</span><span class="small">kcal, estimate</span></div>` : ''}</div>
     ${h.feel ? html`<p>${said}</p>` : html`<div class="stack"><p class="strong">How did that feel?</p><div class="row gap8">${FEEL.map(([k, l]) => html`<button class="btn soft sm grow" data-do="feel" data-v="${k}" style="padding:6px">${l}</button>`)}</div></div>`}
+    <button class="btn text" data-do="gear">${icon(h.gear?.length ? 'check' : 'plus')}${h.gear?.length ? 'Extra weight added' : 'I wore a weighted vest or other weight'}</button>
     <div class="stack"><button class="btn fill wide" data-do="finish">Finish</button><button class="btn text wide" data-do="share">${icon('share')}Share</button></div></div></div>`;
 }
 
@@ -158,8 +161,8 @@ screens.player = {
       if (!h.diff || h.diff === 'usual') { if (h.feel === 'easy') setLevel(h.workout, usual(h.workout) + .1); if (h.feel === 'hard') setLevel(h.workout, usual(h.workout) - .1); }
       save(); refresh();
     },
-    finish() { E = null; tab('home'); },
-    share() { share({ text: `${E.saved.name}: ${plural(E.saved.n, 'exercise')} in ${fmt(E.saved.secs)} with MyWorkout 💪` }); },
+    async gear() { if (await wearing(E.saved)) refresh(); }, finish() { E = null; tab('home'); },
+    share() { share({ text: `${E.saved.name}: ${plural(E.saved.n, 'exercise')} in ${fmt(E.saved.secs)} with ${APP} 💪` }); },
   },
 };
 export const playing = () => !!E && !E.done;

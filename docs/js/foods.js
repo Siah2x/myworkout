@@ -1,6 +1,7 @@
 // Food lookup: built-in table, own foods, and Open Food Facts.
 import { FOODS } from './foods-data.js';
 import { S } from './store.js';
+import { words, stem, score } from './search.js';
 
 const EMOJI = { 'Eggs & dairy': '🥚', Fruit: '🍎', 'Vegetables & salads': '🥗', 'Rice, grains & bread': '🍚', 'Potatoes & sides': '🥔', 'Meat & poultry': '🍗', 'Fish & seafood': '🐟', 'Beans, tofu & vegetarian': '🫘', 'Pasta & noodles': '🍝', Soups: '🍲', 'Dumplings & dim sum': '🥟', 'Pizza, burgers & fast food': '🍔', Sandwiches: '🥪', 'Snacks & nuts': '🥜', 'Sweets & desserts': '🍰', 'Sauces & oils': '🫙', Drinks: '🥤' };
 const expand = ([id, name, alt, cat, kcal, p, c, f, servings]) => ({ id, name, alt, cat, kcal, p, c, f, servings, icon: EMOJI[cat] ?? '🍽️' });
@@ -8,10 +9,7 @@ export const TABLE = FOODS.map(expand);
 const byId = new Map(TABLE.map(f => [f.id, f]));
 export const food = id => byId.get(id) ?? S.myFoods.find(f => f.id === id);
 
-const fold = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/yoghurt/g, 'yogurt').replace(/doughnut/g, 'donut');
-const words = s => fold(s).split(/[^a-z0-9%]+/).filter(Boolean);
 const index = TABLE.map(f => ({ f, name: words(f.name), alt: words(f.alt) }));
-const stem = w => w.length > 3 ? w.replace(/(ies)$/, 'y').replace(/(oes)$/, 'o').replace(/([^s])s$/, '$1') : w;
 
 // plain foods rank above dishes that contain the word
 const COMMON = new Set('rice breadwhite breadwhole chickenbreast chickenthigh egg eggfried banana apple milksemi milkwhole coffeemilk water potato pasta yogurt yogurtgreek cheddar oatsmilk tomato pizza cheeseburger fries salmon tuna steak sausage bacon butter latte softdrink juice beer wine cookie cake chocolate icecream crisps peanutbutter blackbeans tofu avocado soupchicken soupveg friedchicken'.split(' '));
@@ -19,13 +17,8 @@ export function search(q, max = 30) {
   const qs = words(q).map(stem); if (!qs.length) return [];
   const out = [];
   for (const { f, name, alt } of [...S.myFoods.map(f => ({ f, name: words(f.name + ' ' + (f.brand ?? '')), alt: [] })), ...index]) {
-    let score = 0;
-    for (const w of qs) {
-      const i = name.findIndex(n => stem(n) === w), j = i < 0 ? name.findIndex(n => n.startsWith(w)) : -1, k = alt.some(n => stem(n) === w), l = alt.some(n => n.startsWith(w));
-      const s = i >= 0 ? 10 - Math.min(i, 4) * .5 : j >= 0 ? 6 - Math.min(j, 3) : k ? 5 : l ? 3 : w.length > 3 && name.some(n => n.includes(w)) ? 1 : 0;
-      if (!s) { score = 0; break; } score += s;
-    }
-    if (score) out.push([score - name.length * .15 + (f.mine ? 1.5 : 0) + (COMMON.has(f.id) ? 1.6 : 0), f]);
+    const v = score(qs, name, alt);
+    if (v) out.push([v - name.length * .15 + (f.mine ? 1.5 : 0) + (COMMON.has(f.id) ? 1.6 : 0), f]);
   }
   return out.sort((a, b) => b[0] - a[0]).slice(0, max).map(x => x[1]);
 }

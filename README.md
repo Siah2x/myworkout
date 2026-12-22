@@ -1,10 +1,12 @@
-# MyWorkout
+# Hourglass Fitness
 
-A workout plan and food diary I made for me and my friends. It's a hobby project, not a product, and it's free.
+A workout log, workout plan and food diary I made for me and my friends. It's a hobby project, not a product, and it's free.
 
 I used AI extensively to write the code. I say that so you know how it was made, and so you double-check anything here before relying on it.
 
 App: https://siah2x.github.io/myworkout/
+
+It used to be called MyWorkout. The address still says so, because phones keep each person's log under that address.
 
 ## Installing it
 
@@ -15,7 +17,7 @@ On an iPhone or iPad:
 1. Open the link above in Safari.
 2. Tap Share, then Add to Home Screen. If you don't see Share, tap ··· first.
 3. Leave "Open as Web App" on and tap Add.
-4. Open MyWorkout from the Home Screen and set it up there, not in Safari. The two keep separate logs.
+4. Open Hourglass from the Home Screen and set it up there, not in Safari. The two keep separate logs.
 
 On a Mac, use File > Add to Dock in Safari. On Android, use Install app in the Chrome menu.
 
@@ -23,13 +25,27 @@ After the first load it works without internet, apart from barcode lookups and o
 
 ## What it does
 
-- Makes a weekly plan from your goal, level, days, time, equipment and anything you need to avoid
+The first question is whether you want a daily workout plan. You can change your mind later in Settings and keep your log.
+
+With a plan, it:
+
+- Makes a week of workouts from your goal, level, days, time, equipment and anything you need to avoid
 - Guides you through 57 animated exercises with voice, rep counting and rest timers
 - Gets harder or easier depending on how each workout felt
-- Logs food by photo, barcode, search or typing
-- Tracks weight and calories, and gives short tips based on fixed rules
 
-Food photos are recognised on your phone, and the app only suggests a dish name. You confirm the food and the portion, and the calories come from a table. It's often wrong on mixed plates. Don't use it to check for allergens.
+With or without a plan, you can:
+
+- Log any workout: search over 160 activities and exercises, or add your own
+- Note sets, reps, weight, time, distance, effort and notes, as much or as little as you like
+- Add a weighted vest, ankle weights, a backpack or other gear to each activity, in pounds or kilograms
+- See roughly how many calories each activity burned
+- Repeat, edit or delete past workouts
+- Log food by photo, barcode, search or typing
+- Track your weight, and get short tips based on fixed rules
+
+Calories burned are the activity's usual effort (MET) times your weight times the time it took. Weight you wear counts like body weight. Weight you hold or lift is only noted. You can type in your own number, for example from a watch. Burned calories are never added to your food target.
+
+Food photos are recognized on your phone, and the app only suggests a dish name. You confirm the food and the portion, and the calories come from a table. It's often wrong on mixed plates. Don't use it to check for allergens.
 
 All calorie numbers are estimates, and none of this is medical advice.
 
@@ -37,7 +53,7 @@ All calorie numbers are estimates, and none of this is medical advice.
 
 There's no account and no server. Your log and photos stay on your device, so save a backup now and then in Settings. Deleting the app deletes the log.
 
-I can't see anyone's log unless they send it to me. Settings > Send my log makes a file with the last 90 days of whatever you switch on, and you choose how to send it. Photos, age, height and sex are never in it.
+I can't see anyone's log unless they send it to me. Settings > Send my log makes a file with the last 90 days of whatever you switch on: workouts, food, weight. You choose how to send it. Your first name and goal are always in the file. Photos, age, height and sex never are.
 
 To read logs people have sent you, open https://siah2x.github.io/myworkout/#friends or go to Settings > Friends' logs.
 
@@ -51,6 +67,7 @@ Barcode numbers and product searches go to Open Food Facts when you use them.
 node tools/serve.mjs 8799      preview at http://localhost:8799/docs/
 node tools/build-foods.mjs     rebuild the food table from tools/foods.txt
 node tools/test-planner.mjs    check generated plans
+node tools/test-log.mjs        check activities, gear and calories burned
 node tools/test-food.mjs       check barcodes and food search
 node tools/release.mjs         run before every push, or phones keep the old version
 ```
@@ -59,4 +76,5 @@ node tools/release.mjs         run before every push, or phones keep the old ver
 
 - Food recognition: Google AIY food classifier V1, Apache 2.0, converted to a smaller format (`docs/model/LICENSE.txt`)
 - Packaged products: [Open Food Facts](https://world.openfoodfacts.org), Open Database Licence
+- Effort values: [2024 Compendium of Physical Activities](https://pacompendium.com). Activities it doesn't list use the nearest one
 - Typeface: Barlow Condensed, SIL Open Font Licence (`docs/fonts/OFL.txt`)

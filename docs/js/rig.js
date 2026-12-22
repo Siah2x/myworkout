@@ -81,8 +81,8 @@ export function poseAt(ex, tempo, t) {
 export const stillPose = ex => ex.keys[Math.min(1, ex.keys.length - 1)];
 
 // drawing
-export const LIGHT = { ink: '#1b2030', far: '#a3aabb', acc: '#ff4b2b', acc2: '#ffab99', floor: '#d5d9e2', prop: '#555c6e' };
-export const DARK = { ink: '#e9ecf3', far: '#5b6274', acc: '#ff4b2b', acc2: '#9c4330', floor: '#353b4b', prop: '#a9afbf' };
+export const LIGHT = { ink: '#0f2f2c', far: '#8fa8a2', acc: '#e8541d', acc2: '#f2a583', floor: '#cfdad6', prop: '#4c605b' };
+export const DARK = { ink: '#e8f1ee', far: '#58706a', acc: '#ff7a45', acc2: '#9a4a2a', floor: '#2b423e', prop: '#a4b8b2' };
 
 export function draw(cv, ex, P, col, showFloor = true) {
   const dpr = Math.min(3, globalThis.devicePixelRatio || 1), cw = cv.clientWidth || cv.width, ch = cv.clientHeight || cv.height;

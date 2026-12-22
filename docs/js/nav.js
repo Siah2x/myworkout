@@ -3,17 +3,19 @@ import { $, html, icon, animate } from './ui.js';
 import { fillPhotos } from './photos.js';
 
 export const screens = {};
-const TABS = [['home', 'move', 'Workout'], ['food', 'food', 'Food'], ['progress', 'chart', 'Progress']];
-let stack = [{ name: 'home', p: {} }];
+const TABS = [['home', 'today', 'Today'], ['train', 'move', 'Workouts'], null, ['food', 'food', 'Food'], ['progress', 'chart', 'Progress']];
+let stack = [{ name: 'home', p: {} }], onAdd = () => {};
 export const top = () => stack.at(-1);
+/** What the + button in the tab bar does. */
+export const useAdd = f => { onAdd = f; };
 
 function paint(keep) {
-  const cur = top(), s = screens[cur.name], el = $('#screen'), old = $('.scroll', el)?.scrollTop ?? 0, tab = TABS.some(t => t[0] === cur.name);
-  el.className = tab ? 'tab' : ''; el.innerHTML = s.view(cur.p);
-  const bar = $('nav.tabs'); bar.hidden = !tab; bar.style.display = tab ? '' : 'none';
-  bar.innerHTML = html`${TABS.map(([id, ic, label]) => html`<button data-tab="${id}" ${id === cur.name ? html`aria-current="page"` : ''}>${icon(ic)}${label}</button>`)}`;
+  const cur = top(), s = screens[cur.name], el = $('#screen'), old = $('.scroll', el)?.scrollTop ?? 0, tab = TABS.some(t => t?.[0] === cur.name);
+  el.className = `${tab ? 'tab' : ''} ${keep ? '' : 'enter'}`; el.innerHTML = s.view(cur.p);
+  const bar = $('nav.tabs'); bar.hidden = !tab;
+  bar.innerHTML = html`${TABS.map(t => t ? html`<button data-tab="${t[0]}" ${t[0] === cur.name ? html`aria-current="page"` : ''}>${icon(t[1])}${t[2]}</button>` : html`<button class="add" data-add aria-label="Add to your log">${icon('plus')}</button>`)}`;
   const sc = $('.scroll', el); if (sc) sc.scrollTop = keep ? old : cur.y ?? 0;
-  animate(el); fillPhotos(el); s.ready?.(el, cur.p);
+  animate(el); fillPhotos(el); s.ready?.(el, cur.p, !!keep);
 }
 const leave = () => { const c = top(); c.y = $('#screen .scroll')?.scrollTop ?? 0; screens[c.name].leave?.(c.p); };
 export const refresh = () => paint(true);
@@ -35,6 +37,7 @@ addEventListener('popstate', () => {
 export function start(name) {
   stack = [{ name, p: {} }]; history.replaceState({ n: 1 }, '');
   document.addEventListener('click', e => {
+    if (e.target.closest('[data-add]')) return onAdd();
     const t = e.target.closest('[data-tab]'); if (t) return tab(t.dataset.tab);
     const b = e.target.closest('#screen [data-do]'); if (!b || b.disabled) return;
     const d = b.dataset;

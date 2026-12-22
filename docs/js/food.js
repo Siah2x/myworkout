@@ -1,5 +1,5 @@
 // Food tab, meal editor, search and barcode screens.
-import { S, save, MEALS, mealNow, mealsOn, dayTotal, sum } from './store.js';
+import { S, save, MEALS, mealNow, mealsOn, dayTotal, dayBurn, sum } from './store.js';
 import { food, search, searchOnline, byBarcode, portion, recent, remember } from './foods.js';
 import { recognise } from './vision.js';
 import { readPhoto, putPhoto, delPhoto, forget, getPhoto } from './photos.js';
@@ -17,7 +17,7 @@ const pic = (m, cls = 'pic') => m.photo ? html`<img class="${cls}" data-photo="$
 // the day
 function ring(kcal, target) {
   const r = 58, c = 2 * Math.PI * r, k = target ? clamp(kcal / target, 0, 1) : 0, over = target && kcal > target * 1.05;
-  return html`<div class="ring" role="img" aria-label="${int(kcal)} kcal eaten${target ? ` of ${int(target)}` : ''}"><svg viewBox="0 0 132 132"><circle cx="66" cy="66" r="${r}" fill="none" stroke="var(--fill)" stroke-width="12"/>${k ? html`<circle cx="66" cy="66" r="${r}" fill="none" stroke="${over ? 'var(--hot)' : 'var(--blue)'}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${c * k} ${c}"/>` : ''}</svg><div><span class="num">${int(kcal)}</span><span class="small muted">kcal</span></div></div>`;
+  return html`<div class="ring" role="img" aria-label="${int(kcal)} kcal eaten${target ? ` of ${int(target)}` : ''}"><svg viewBox="0 0 132 132"><circle cx="66" cy="66" r="${r}" fill="none" stroke="var(--fill)" stroke-width="12"/>${k ? html`<circle cx="66" cy="66" r="${r}" fill="none" stroke="${over ? 'var(--hot)' : 'var(--main)'}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${c * k} ${c}"/>` : ''}</svg><div><span class="num">${int(kcal)}</span><span class="small muted">kcal</span></div></div>`;
 }
 const macro = (name, v, t) => html`<div><div class="row between small"><span>${name}</span><span class="strong">${g1(v)}${t ? ` / ${t}` : ''} g</span></div>${t ? html`<div class="meter"><i style="width:${clamp(v / t, 0, 1) * 100}%"></i></div>` : ''}</div>`;
 screens.food = {
@@ -25,7 +25,8 @@ screens.food = {
     const now = dayStr(); if (now !== seenToday) { if (day === seenToday) day = now; seenToday = now; }
     const t = dayTotal(day), T = S.target, on = T.by !== 'off' && T.kcal, left = on ? T.kcal - t.kcal : 0, meals = mealsOn(day), w = S.water[day] ?? 0, y = addDays(day, -1);
     return html`<div class="scroll"><div class="col"><header class="row"><button class="icon" data-do="day" data-v="-1" aria-label="Day before">${icon('back')}</button><h1 class="grow center">${relDay(day)}</h1><button class="icon" data-do="day" data-v="1" aria-label="Day after" ${day >= now ? html`disabled style="opacity:.25"` : ''}>${icon('next')}</button></header>
-      <section class="card row" style="gap:18px">${ring(t.kcal, on ? T.kcal : 0)}<div class="grow stack gap8"><p class="strong">${!on ? 'Just logging, no target' : left >= 0 ? `${int(left)} kcal left of ${int(T.kcal)}` : `${int(-left)} kcal over ${int(T.kcal)}`}</p>${macro('Protein', t.p, on ? T.protein : 0)}${on ? html`<div class="row small muted" style="gap:16px"><span>Carbs ${g1(t.c)} g</span><span>Fat ${g1(t.f)} g</span></div>` : html`${macro('Carbs', t.c)}${macro('Fat', t.f)}`}</div></section>
+      <section class="card row" style="gap:18px">${ring(t.kcal, on ? T.kcal : 0)}<div class="grow stack gap8"><p class="strong">${!on ? 'Just logging, no target' : left >= 0 ? `${int(left)} kcal left of ${int(T.kcal)}` : `${int(-left)} kcal over ${int(T.kcal)}`}</p>${macro('Protein', t.p, on ? T.protein : 0)}${on ? html`<div class="row wrap small muted" style="gap:2px 14px"><span style="white-space:nowrap">Carbs ${g1(t.c)} g</span><span style="white-space:nowrap">Fat ${g1(t.f)} g</span></div>` : html`${macro('Carbs', t.c)}${macro('Fat', t.f)}`}</div></section>
+      ${dayBurn(day) ? html`<p class="small muted ico">${icon('flame')}About ${int(dayBurn(day))} kcal burned in workouts. That isn’t added to your target.</p>` : ''}
       <div class="row gap8"><label class="btn fill grow" style="cursor:pointer">${icon('camera')}Take photo<input class="sr" type="file" accept="image/*" capture="environment" name="photo"></label><label class="btn soft" style="cursor:pointer">Library<input class="sr" type="file" accept="image/*" name="photo"></label></div>
       <div class="row gap8"><button class="btn line sm grow" data-do="search">${icon('search')}Search</button><button class="btn line sm grow" data-do="scan">${icon('barcode')}Barcode</button><button class="btn line sm grow" data-do="quick">${icon('edit')}Type it</button></div>
       ${meals.length ? html`<div class="card list">${meals.map(m => { const k = sum(m.items); return html`<button class="li" data-do="open" data-id="${m.id}">${pic(m)}<span class="grow"><span class="strong">${m.meal}</span> <span class="small muted">${clock(m.time)}</span><br><span class="small ${m.items.length ? '' : 'hot'}">${m.items.length ? m.items.map(i => i.name).join(', ') : 'Tap to say what it was'}</span></span><span class="strong">${m.items.length ? int(k.kcal) : ''}</span></button>`; })}</div>` : html`<div class="center muted" style="padding:14px 0"><p>${day === now ? 'Nothing logged yet today.' : 'Nothing logged this day.'}</p>${mealsOn(y).length ? html`<button class="btn text" data-do="copy">Copy everything from ${relDay(y).toLowerCase()}</button>` : ''}</div>`}
@@ -42,8 +43,16 @@ screens.food = {
   },
   on: { 'change:photo': el => takePhoto(el, draft()) },
 };
-async function takePhoto(el, d) {
-  const f = el.files?.[0]; el.value = ''; if (!f) return;
+/** Starts a meal for today from the + menu. */
+export async function foodFrom(what, file) {
+  day = seenToday = dayStr(); const d = draft();
+  if (what === 'photo') return readShot(file, d);
+  if (what === 'search') return go('add', { d, first: true });
+  if (what === 'scan') return go('scan', { d, first: true });
+  const i = await typeIt(); if (i) { d.items.push(i); store(d); tab('food'); toast(`${i.name} added`, 'Undo', () => { S.meals = S.meals.filter(m => m.id !== d.id); save(); refresh(); }); }
+}
+const takePhoto = (el, d) => { const f = el.files?.[0]; el.value = ''; if (f) return readShot(f, d); };
+async function readShot(f, d) {
   toast('Reading the photo…');
   let p; try { p = await readPhoto(f); } catch { return toast('That photo couldn’t be read. Try another one.'); }
   toast('');
@@ -109,8 +118,8 @@ function portionSheet(f, old, hint = '') {
   let s = last?.s != null && last.s < S0.length ? last.s : 0, q = last?.q ?? 1, g = last?.g ?? S0[s][1], own = last ? last.s == null : false;
   const now = () => portion(f, own ? g : S0[s][1] * q);
   const body = () => { const n = now(); return html`${f.brand ? html`<p class="muted">${f.brand}</p>` : ''}<div class="chips">${S0.map(([l, w], k) => html`<button class="chip" data-do="s" data-k="${k}" aria-pressed="${!own && k === s}">${l}${/\d ?g\b/.test(l) ? '' : html` <span class="small">${w} g</span>`}</button>`)}</div>
-    <div class="row between"><div class="step"><button class="icon" data-do="q" data-v="-1" aria-label="Less">${icon('minus')}</button><output>${own ? `${Math.round(g)} g` : `× ${q}`}</output><button class="icon" data-do="q" data-v="1" aria-label="More">${icon('plus')}</button></div><label class="f" style="max-width:130px">or grams<input class="in" name="g" inputmode="decimal" value="${own ? Math.round(g) : ''}" placeholder="${Math.round(S0[s][1] * q)}"></label></div>
-    <div class="center"><span class="num blue" style="font-size:46px" id="k">${int(n.kcal)}</span> kcal<br><span class="small muted" id="m">${g1(n.p)} g protein · ${g1(n.c)} g carbs · ${g1(n.f)} g fat</span></div>${hint ? html`<p class="small muted">${hint}</p>` : ''}${f.off ? html`<p class="small muted">From Open Food Facts, added by its users. Check it against the label.</p>` : ''}<button class="btn fill wide" data-do="ok">${old ? 'Update' : 'Add'}</button>`; };
+    <div class="row between"><div class="step food"><button class="icon" data-do="q" data-v="-1" aria-label="Less">${icon('minus')}</button><output>${own ? `${Math.round(g)} g` : `× ${q}`}</output><button class="icon" data-do="q" data-v="1" aria-label="More">${icon('plus')}</button></div><label class="f" style="max-width:130px">or grams<input class="in" name="g" inputmode="decimal" value="${own ? Math.round(g) : ''}" placeholder="${Math.round(S0[s][1] * q)}"></label></div>
+    <div class="center"><span class="num accent" style="font-size:46px" id="k">${int(n.kcal)}</span> kcal<br><span class="small muted" id="m">${g1(n.p)} g protein · ${g1(n.c)} g carbs · ${g1(n.f)} g fat</span></div>${hint ? html`<p class="small muted">${hint}</p>` : ''}${f.off ? html`<p class="small muted">From Open Food Facts, added by its users. Check it against the label.</p>` : ''}<button class="btn fill wide" data-do="ok">${old ? 'Update' : 'Add'}</button>`; };
   const again = d => { $('.body', d).innerHTML = body(); };
   return sheet(f.name, body(), {
     s: (b, _, d) => { s = Number(b.dataset.k); own = false; q = 1; again(d); },
@@ -153,7 +162,7 @@ function results() {
   if (!q.trim()) { const r = recent(); return r.length ? html`<h2>Eaten lately</h2><div class="card list">${r.map((i, k) => html`<button class="li" data-do="again" data-k="${k}"><span class="pic s">${food(i.id)?.icon ?? '🍽️'}</span><span class="grow"><span class="strong">${i.name}</span><br><span class="small muted">${i.u ?? `${i.g} g`}</span></span><span>${int(i.kcal)} <span class="small muted">kcal</span></span></button>`)}</div>` : html`<p class="muted">Try “rice”, “fried egg” or “latte”. For anything with a label, the barcode is quickest.</p>`; }
   const r = search(q);
   return html`${r.length ? html`<div class="card list">${r.map(rowOf)}</div>` : html`<p class="muted">Nothing in the built-in list for “${q.trim()}”.</p>`}
-    ${online === 'busy' ? html`<p class="muted center">Searching Open Food Facts…</p>` : online?.error ? html`<p class="hot">${online.error}</p>` : online ? html`<h2>Packaged products</h2>${online.length ? html`<div class="card list">${online.map(rowOf)}</div><p class="small muted">Product data from <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener" class="blue">Open Food Facts</a>, open database licence.</p>` : html`<p class="muted">No products found.</p>`}` : html`<button class="btn line wide" data-do="online">Look for packaged products online</button>`}
+    ${online === 'busy' ? html`<p class="muted center">Searching Open Food Facts…</p>` : online?.error ? html`<p class="hot">${online.error}</p>` : online ? html`<h2>Packaged products</h2>${online.length ? html`<div class="card list">${online.map(rowOf)}</div><p class="small muted">Product data from <a href="https://world.openfoodfacts.org" target="_blank" rel="noopener" class="accent">Open Food Facts</a>, open database licence.</p>` : html`<p class="muted">No products found.</p>`}` : html`<button class="btn line wide" data-do="online">Look for packaged products online</button>`}
     <button class="btn text wide" data-do="type">Type the numbers in myself</button>`;
 }
 const show = () => { const b = $('#res'); if (b) b.innerHTML = results(); };

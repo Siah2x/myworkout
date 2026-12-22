@@ -1,5 +1,6 @@
 // Sending a log to someone, and reading the logs people send you.
-import { S, save, sum } from './store.js';
+import { S, APP, ours, save, sum, units } from './store.js';
+import { entryText, gearText, EFFORT } from './moves.js';
 import { dayStr, addDays, fmtDay, relDay, clock } from './dates.js';
 import { fmtKg } from './body.js';
 import { GOALS } from './planner.js';
@@ -17,9 +18,11 @@ const FEEL = { easy: 'too easy', right: 'just right', hard: 'too hard' };
 function makeLog(parts) {
   const from = addDays(dayStr(), -DAYS), recent = x => x.day >= from;
   S.who ||= Math.random().toString(36).slice(2, 10);
-  const log = { app: 'MyWorkout', kind: 'log', v: 1, who: S.who, name: S.you.name || 'A friend', sent: dayStr(), goal: S.goal };
+  const log = { app: APP, kind: 'log', v: 1, who: S.who, name: S.you.name || 'A friend', sent: dayStr(), goal: S.goal };
   if (parts.workouts) {
-    log.history = S.history.filter(recent).map(({ day, time, name, secs, n, completed, kcal, feel }) => ({ day, time, name, secs, n, completed, kcal, feel }));
+    const gear = l => (l ?? []).map(({ g, name, worn, kg }) => ({ g, name, worn, kg }));
+    log.history = S.history.filter(recent).map(({ day, time, name, secs, n, completed, kcal, feel, own, note, gear: worn, items }) => ({ day, time, name, secs, n, completed, kcal, feel, own: !!own, note, gear: gear(worn),
+      items: items?.map(e => ({ id: e.id, name: e.name, sets: e.sets, secs: e.secs, m: e.m, eff: e.eff, note: e.note, kcal: e.kcal, own: !!e.own, gear: gear(e.gear) })) }));
     log.skips = Object.entries(S.skips).filter(([day]) => day >= from).map(([day, s]) => ({ day, name: s.name, reason: s.reason, note: s.note }));
   }
   if (parts.food) {
@@ -35,9 +38,9 @@ export async function sendLog() {
   let weekly = !!S.settings.sendWeekly;
   const row = (k, on, title, sub) => html`<button class="toggle" role="switch" aria-checked="${on}" data-do="flip" data-k="${k}"><span class="grow">${title}<br><span class="small muted">${sub}</span></span><i></i></button>`;
   const sent = await sheet('Send my log', html`<p>This makes a file with your last ${DAYS} days that you can send to ${MAKER}, the friend who made this app. Nothing is sent unless you do it here.</p>
-    <div class="card list" style="padding:4px 16px">${row('workouts', parts.workouts, 'Workouts', 'What you did and skipped, with your reasons and notes')}${row('food', parts.food, 'Food', 'Meals, notes, calories and your target')}${row('weight', parts.weight, 'Weight', 'Your weigh-ins')}</div>
-    <p class="small muted">Your first name and goal are always in the file. Photos, age, height and sex never are. Anyone who gets the file can read it.</p>
-    ${row('weekly', weekly, 'Remind me every week', 'Shows a note on the Workout tab. It never sends by itself.')}
+    <div class="card list" style="padding:4px 16px">${row('workouts', parts.workouts, 'Workouts', 'What you did, with sets, weights, gear, calories burned and notes. Also what you skipped and why')}${row('food', parts.food, 'Food', 'Meals, notes, calories and your target')}${row('weight', parts.weight, 'Weight', 'Your weigh-ins')}</div>
+    <p class="small muted">Your first name and goal are always in the file. Photos, age, height and sex never are. Calories burned depend on your weight, so they hint at it even if Weight is off. Anyone who gets the file can read it.</p>
+    ${row('weekly', weekly, 'Remind me every week', 'Shows a note on the Today tab. It never sends by itself.')}
     <button class="btn fill wide" data-do="send">${icon('share')}Choose how to send it</button>`, {
     flip(b) {
       const k = b.dataset.k, on = b.getAttribute('aria-checked') !== 'true';
@@ -48,7 +51,7 @@ export async function sendLog() {
       S.settings.sendWeekly = weekly; S.settings.sendParts = parts; save();
       if (!parts.workouts && !parts.food && !parts.weight) return toast('Switch on at least one thing to send.');
       const who = (S.you.name || 'friend').toLowerCase().replace(/[^a-z0-9]+/g, '-');
-      close(await share({ files: [new File([JSON.stringify(makeLog(parts))], `myworkout-${who}-${dayStr()}.txt`, { type: 'text/plain' })] }));
+      close(await share({ files: [new File([JSON.stringify(makeLog(parts))], `hourglass-${who}-${dayStr()}.txt`, { type: 'text/plain' })] }));
     },
   });
   if (sent) { S.sentAt = dayStr(); save(); refresh(); }
@@ -62,14 +65,18 @@ const number = v => Number.isFinite(v) ? v : 0;
 const time = v => /^\d\d:\d\d$/.test(v) ? v : '12:00';
 const rows = (v, f) => Array.isArray(v) ? v.filter(x => x && isDay(x.day ?? x.date)).slice(0, 2000).map(f) : null;
 
+const list = (v, max, f) => Array.isArray(v) ? v.filter(x => x && typeof x === 'object').slice(0, max).map(f) : [];
+const readGear = v => list(v, 12, g => ({ g: text(g.g, 10), name: text(g.name, 30), worn: g.worn === true, kg: number(g.kg) }));
+const readItem = e => ({ id: text(e.id, 30), name: text(e.name, 40), sets: list(e.sets, 30, s => ({ r: number(s.r), s: number(s.s), kg: number(s.kg) })), secs: number(e.secs), m: number(e.m), eff: [0, 1, 2].includes(e.eff) ? e.eff : 1, note: text(e.note, 300), kcal: number(e.kcal), own: e.own === true, gear: readGear(e.gear) });
+
 /** Copies known fields only, since the file could be damaged or edited. */
 function readLog(raw) {
   let d;
   try { d = JSON.parse(raw); } catch { return null; }
-  if (d?.app !== 'MyWorkout' || d.kind !== 'log' || !isDay(d.sent)) return null;
+  if (!ours(d?.app) || d.kind !== 'log' || !isDay(d.sent)) return null;
   return {
     who: text(d.who, 20) || text(d.name, 24), name: text(d.name, 24) || 'A friend', sent: d.sent, goal: text(d.goal, 20), target: number(d.target),
-    history: rows(d.history, h => ({ day: h.day, time: time(h.time), name: text(h.name, 60), secs: number(h.secs), n: number(h.n), completed: h.completed === true, kcal: number(h.kcal), feel: text(h.feel, 10) })),
+    history: rows(d.history, h => ({ day: h.day, time: time(h.time), name: text(h.name, 60), secs: number(h.secs), n: number(h.n), completed: h.completed === true, kcal: number(h.kcal), feel: text(h.feel, 10), own: h.own === true, note: text(h.note, 500), gear: readGear(h.gear), items: list(h.items, 40, readItem) })),
     skips: rows(d.skips, s => ({ day: s.day, name: text(s.name, 60), reason: text(s.reason, 30), note: text(s.note, 300) })),
     meals: rows(d.meals, m => ({ day: m.day, time: time(m.time), meal: text(m.meal, 20), note: text(m.note, 500), items: (Array.isArray(m.items) ? m.items : []).slice(0, 60).map(i => ({ name: text(i?.name, 80), u: text(i?.u, 40), kcal: number(i?.kcal), p: number(i?.p), c: number(i?.c), f: number(i?.f) })) })),
     weights: rows(d.weights, w => ({ date: w.date, kg: number(w.kg) }))?.filter(w => w.kg > 0) ?? null,
@@ -86,7 +93,7 @@ function numbers(f, end = f.sent) {
   for (const m of f.meals ?? []) (by[m.day] ??= []).push(...m.items);
   const full = Object.keys(by).filter(d => d >= from && d <= end).map(d => sum(by[d])), avg = k => full.length ? full.reduce((a, t) => a + t[k], 0) / full.length : 0;
   const done = (f.history ?? []).filter(week);
-  return { by, workouts: done.filter(h => h.completed).length, mins: done.reduce((a, h) => a + h.secs, 0) / 60, days: full.length, kcal: avg('kcal'), protein: avg('p') };
+  return { by, workouts: done.filter(h => h.completed).length, mins: done.reduce((a, h) => a + h.secs, 0) / 60, burnt: done.reduce((a, h) => a + h.kcal, 0), days: full.length, kcal: avg('kcal'), protein: avg('p') };
 }
 
 const header = title => S.ready ? bar(title) : html`<header class="bar"><span style="width:12px"></span><h1>${title}</h1></header>`;
@@ -114,12 +121,18 @@ screens.friends = {
       }
       if (added) store();
       refresh();
-      toast(bad ? `${plural(bad, 'file')} didn’t look like a MyWorkout log.` : added ? `${plural(added, 'log')} opened` : 'You already have a newer log.');
+      toast(bad ? `${plural(bad, 'file')} didn’t look like a log from this app.` : added ? `${plural(added, 'log')} opened` : 'You already have a newer log.');
     },
   },
   do: { open: b => go('friend', { who: b.dataset.who }) },
 };
 
+function pastRow(h) {
+  const u = units(), facts = [fmtDay(h.day), h.skip ? h.reason : h.completed ? '' : 'ended early', FEEL[h.feel], h.gear?.length && gearText(h.gear, u), h.note && `“${h.note}”`].filter(Boolean).join(', ');
+  const head = html`<span class="grow"><span class="strong ${h.skip ? 'muted' : ''}">${h.skip ? `Skipped ${h.name}` : h.name}</span><br><span class="small muted">${facts}</span></span>${h.skip ? '' : html`<span class="right"><span class="strong">${h.secs ? `${Math.max(1, Math.round(h.secs / 60))} min` : ''}</span>${h.kcal ? html`<br><span class="small muted">${h.own ? '' : '~'}${int(h.kcal)} kcal</span>` : ''}</span>`}`;
+  if (!h.items?.length) return html`<div class="li">${head}</div>`;
+  return html`<details class="li block"><summary class="row">${head}</summary>${h.items.map(e => html`<p class="small"><b>${e.name}</b> <span class="muted">${[entryText(e, u), `${EFFORT[e.eff].toLowerCase()} effort`, e.kcal && `${e.own ? '' : '~'}${int(e.kcal)} kcal`].filter(Boolean).join(' · ')}${e.note ? html`<br>“${e.note}”` : ''}</span></p>`)}</details>`;
+}
 screens.friend = {
   view({ who }) {
     const f = load()[who];
@@ -128,11 +141,11 @@ screens.friend = {
     const past = [...(f.history ?? []), ...(f.skips ?? []).map(s => ({ ...s, skip: true }))].sort((a, b) => a.day < b.day ? 1 : -1).slice(0, 40);
     return html`${bar(f.name)}<div class="scroll"><div class="col">
       <p class="muted">Sent ${fmtDay(f.sent)}. Goal: ${(GOALS[f.goal]?.name ?? 'not set').toLowerCase()}. Numbers are for the 7 days before that.</p>
-      <section class="card row">${f.history ? html`<div class="stat"><span class="num">${n.workouts}</span><span class="small">workouts</span></div><div class="stat"><span class="num">${int(n.mins)}</span><span class="small">minutes</span></div>` : ''}${f.meals ? html`<div class="stat"><span class="num">${n.days ? int(n.kcal) : '-'}</span><span class="small">kcal a day</span></div><div class="stat"><span class="num">${n.days ? int(n.protein) : '-'}</span><span class="small">g protein</span></div>` : ''}</section>
+      <section class="card row stats ${f.history && f.meals ? 'many' : ''}">${f.history ? html`<div class="stat"><span class="num">${n.workouts}</span><span class="small">workouts</span></div><div class="stat"><span class="num">${int(n.mins)}</span><span class="small">minutes</span></div><div class="stat"><span class="num burnt">${int(n.burnt)}</span><span class="small">kcal burned</span></div>` : ''}${f.meals ? html`<div class="stat"><span class="num">${n.days ? int(n.kcal) : '-'}</span><span class="small">kcal eaten a day</span></div><div class="stat"><span class="num">${n.days ? int(n.protein) : '-'}</span><span class="small">g protein</span></div>` : ''}</section>
       ${f.weights ? html`<section class="card stack gap8"><h2>Weight</h2>${ws.length > 1 ? html`<p class="small muted" data-cap>${fmtKg(ws[0].kg, S.you.units)} to ${fmtKg(ws.at(-1).kg, S.you.units)} since ${fmtDay(ws[0].date, { day: 'numeric', month: 'short' })}.</p><div data-chart="weight" style="min-height:168px"></div>` : html`<p class="muted">${ws.length ? `${fmtKg(ws[0].kg, S.you.units)} on ${fmtDay(ws[0].date)}.` : 'No weigh-ins.'}</p>`}</section>` : ''}
-      ${f.meals ? html`<section class="card stack gap8"><h2>Calories</h2><p class="small muted" data-cap>${f.target ? `Dashed line: their ${int(f.target)} target.` : 'No calorie target set.'}</p><div data-chart="kcal" style="min-height:176px"></div></section>
-        <h2>Meals</h2>${days.length ? html`<div class="card list">${days.map(d => html`<details class="li" style="display:block"><summary class="row between" style="cursor:pointer"><span class="strong">${fmtDay(d)}</span><span>${int(sum(n.by[d]).kcal)} kcal</span></summary>${f.meals.filter(m => m.day === d).sort((a, b) => a.time < b.time ? -1 : 1).map(m => html`<p class="small" style="margin-top:8px"><b>${m.meal}</b> <span class="muted">${clock(m.time)}</span><br>${m.items.map(i => `${i.name} (${i.u}, ${int(i.kcal)} kcal)`).join(', ') || 'Not described'}${m.note ? html`<br><span class="muted">“${m.note}”</span>` : ''}</p>`)}</details>`)}</div>` : html`<p class="muted">No meals logged.</p>`}` : ''}
-      ${f.history ? html`<h2>Workouts</h2>${past.length ? html`<div class="card list">${past.map(h => html`<div class="li"><span class="grow"><span class="strong ${h.skip ? 'muted' : ''}">${h.skip ? `Skipped ${h.name}` : h.name}</span><br><span class="small muted">${[fmtDay(h.day), h.skip ? h.reason : h.completed ? '' : 'ended early', FEEL[h.feel], h.note && `“${h.note}”`].filter(Boolean).join(', ')}</span></span>${h.skip ? '' : html`<span class="strong">${Math.max(1, Math.round(h.secs / 60))} min</span>`}</div>`)}</div>` : html`<p class="muted">No workouts yet.</p>`}` : ''}
+      ${f.meals ? html`<section class="card stack gap8"><h2>Calories eaten</h2><p class="small muted" data-cap>${f.target ? `Dashed line: their ${int(f.target)} target.` : 'No calorie target set.'}</p><div data-chart="kcal" style="min-height:176px"></div></section>
+        <h2>Meals</h2>${days.length ? html`<div class="card list">${days.map(d => html`<details class="li block"><summary class="row between"><span class="strong">${fmtDay(d)}</span><span>${int(sum(n.by[d]).kcal)} kcal</span></summary>${f.meals.filter(m => m.day === d).sort((a, b) => a.time < b.time ? -1 : 1).map(m => html`<p class="small"><b>${m.meal}</b> <span class="muted">${clock(m.time)}</span><br>${m.items.map(i => `${i.name} (${i.u}, ${int(i.kcal)} kcal)`).join(', ') || 'Not described'}${m.note ? html`<br><span class="muted">“${m.note}”</span>` : ''}</p>`)}</details>`)}</div>` : html`<p class="muted">No meals logged.</p>`}` : ''}
+      ${f.history ? html`<h2>Workouts</h2>${past.length ? html`<div class="card list">${past.map(pastRow)}</div>` : html`<p class="muted">No workouts yet.</p>`}` : ''}
       <button class="btn danger wide" data-do="remove">${icon('trash')}Remove this log</button></div></div>`;
   },
   ready(el, { who }) {

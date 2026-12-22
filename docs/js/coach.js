@@ -1,5 +1,5 @@
 // Coach notes: rules over the log, lowest rank shown first.
-import { S, planned, doneDays, dayTotal, mealsOn, workout, save } from './store.js';
+import { S, planned, planDone, doneDays, dayTotal, mealsOn, workout, save } from './store.js';
 import { dayStr, addDays, monday, weekday, daysBetween, fmtDay } from './dates.js';
 import { weightTrend, floorFor, fmtKg, suggest } from './body.js';
 import { phaseOf, weekIndex } from './planner.js';
@@ -11,7 +11,8 @@ const fullDays = days => days.filter(d => mealsOn(d).filter(m => m.meal !== 'Dri
 
 export function weekSummary(from) {
   const days = span(from, 7), done = doneDays(), hist = S.history.filter(h => h.day >= from && h.day <= days[6]), food = fullDays(days);
-  return { done: days.filter(d => done.has(d)).length, planned: days.filter(d => d >= S.plan.made && planned(d)).length, mins: Math.round(hist.reduce((a, h) => a + h.secs, 0) / 60), foodDays: food.length, kcal: food.length ? food.reduce((a, f) => a + f.kcal, 0) / food.length : 0, protein: food.length ? food.reduce((a, f) => a + f.p, 0) / food.length : 0, skips: days.filter(d => S.skips[d] && !done.has(d)).map(d => S.skips[d]) };
+  const due = S.plan ? days.filter(d => d >= S.plan.made && planned(d)) : [];
+  return { active: days.filter(d => done.has(d)).length, done: due.filter(planDone).length, planned: due.length, count: hist.length, burnt: hist.reduce((a, h) => a + (h.kcal || 0), 0), mins: Math.round(hist.reduce((a, h) => a + h.secs, 0) / 60), foodDays: food.length, kcal: food.length ? food.reduce((a, f) => a + f.kcal, 0) / food.length : 0, protein: food.length ? food.reduce((a, f) => a + f.p, 0) / food.length : 0, skips: days.filter(d => S.skips[d] && !done.has(d)).map(d => S.skips[d]) };
 }
 
 const TIPS = [
@@ -19,13 +20,12 @@ const TIPS = [
   ['The oil counts', 'A tablespoon of cooking oil is about 120 kcal and easy to miss in a photo. Add it when you fry.'],
   ['Slow is harder', 'Taking two seconds on the way down makes any rep count for more. The figure sets the pace; follow it.'],
   ['Walk after eating', 'A 10-minute walk after a meal is an easy extra, even on rest days.'],
-  ['Same time, same place', 'Workouts stick better at a fixed time of day. Settings can put them in your calendar.'],
+  ['Same time, same place', 'Workouts stick better at a fixed time of day. Settings can add a reminder to your calendar.'],
   ['Weigh in the same way', 'Same scale, in the morning, before breakfast. Day-to-day jumps are mostly water; the trend is what matters.'],
 ];
 
 export function coachNotes(today = dayStr()) {
   const out = [], add = (rank, id, title, text, o = {}) => { if (!S.hidden[id]) out.push({ rank, id, title, text, ...o }); };
-  if (!S.plan) return out;
   const last = span(addDays(today, -7), 7), week = monday(today), done = doneDays(), trainee = S.history.length;
 
   // health first
@@ -36,20 +36,25 @@ export function coachNotes(today = dayStr()) {
   const recent = Object.entries(S.skips).filter(([d]) => d >= addDays(today, -7) && d <= today && !done.has(d)).map(([d, s]) => ({ d, ...s })), ill = recent.filter(s => ['Sick', 'Sore or hurt'].includes(s.reason));
   if (ill.length) add(3, 'ill-' + ill.at(-1).d, ill.length > 2 ? 'Give it time' : 'Rest is part of the plan', `You skipped ${ill.length > 1 ? 'a few days' : fmtDay(ill[0].d, { weekday: 'long' })} because you were ${ill.at(-1).reason === 'Sick' ? 'sick' : 'sore or hurt'}. No need to make it up. Start again with Stretch & unwind, and see a doctor if it lasts or gets worse.`, { act: 'stretch', label: 'Open the stretch' });
 
-  // the plan
-  const wk = weekIndex(S.plan, today), prev = addDays(week, -7);
-  if (weekday(today) <= 3 && S.plan.made < week && trainee) {
-    const s = weekSummary(prev);
-    if (s.planned) add(4, 'week-' + week, `Last week: ${s.done} of ${plural(s.planned, 'workout')}`, [`${plural(s.mins, 'minute')} of training.`, s.foodDays >= 3 ? `You averaged ${int(s.kcal)} kcal and ${int(s.protein)} g protein on the ${s.foodDays} days you logged.` : '', s.done >= s.planned ? 'Every one done. Same again this week.' : s.done >= s.planned * .6 ? 'That’s enough to make progress.' : s.skips.length ? '' : 'Pick one fixed time this week and protect it.'].filter(Boolean).join(' '));
+  // last week, and the plan
+  const s = weekSummary(addDays(week, -7)), ate = s.foodDays >= 3 ? `You averaged ${int(s.kcal)} kcal and ${int(s.protein)} g protein on the ${s.foodDays} days you logged food.` : '';
+  if (!S.plan) {
+    if (weekday(today) <= 3 && s.count) add(4, 'week-' + week, `Last week: ${S.weekGoal ? plural(s.active, 'active day') : plural(s.count, 'workout')}`, [`${plural(s.mins, 'minute')}${s.burnt ? ` and about ${int(s.burnt)} kcal burned` : ''}.`, ate, !S.weekGoal ? '' : s.active >= S.weekGoal ? `You reached your goal of ${S.weekGoal}. Same again this week.` : 'A walk counts too, on days when a full workout is too much.'].filter(Boolean).join(' '));
+    if (!trainee && daysBetween(S.made, today) >= 2) add(12, 'start-' + week, 'Log your first workout', 'Anything counts: a walk, the gym, a game with friends. It takes a few taps.', { act: 'log', label: 'Log a workout' });
+  } else {
+    const wk = weekIndex(S.plan, today);
+    if (weekday(today) <= 3 && S.plan.made < week && trainee) {
+      if (s.planned) add(4, 'week-' + week, `Last week: ${s.done} of ${plural(s.planned, 'workout')}`, [`${plural(s.mins, 'minute')} of training${s.burnt ? ` and about ${int(s.burnt)} kcal burned` : ''}.`, s.active > s.done ? `Plus ${plural(s.active - s.done, 'extra day')}.` : '', ate, s.done >= s.planned ? 'Every one done. Same again this week.' : s.done >= s.planned * .6 ? 'That’s enough to make progress.' : s.skips.length ? '' : 'Pick one fixed time this week and protect it.'].filter(Boolean).join(' '));
+    }
+    const busy = recent.filter(s => s.reason === 'Busy').length, tired = recent.filter(s => s.reason === 'Tired').length;
+    if (busy >= 2 && S.prefs.mins > 10) add(5, 'busy-' + week, 'Short on time?', 'You skipped a couple of days because you were busy. A shorter workout you do beats a long one you skip.', { act: 'plan', label: 'Make them shorter' });
+    if (tired >= 2) add(6, 'tired-' + week, 'Running low', 'You’ve been tired a few times. Look at your sleep first, then whether you’re eating enough. Easier workouts are fine this week.');
+    const hist = S.history.slice(-12), lv = Object.entries(S.settings.level).filter(([id]) => S.plan.workouts.some(w => w.id === id));
+    if (S.prefs.exp < 3 && lv.filter(([, v]) => v >= 1.3).length >= 2) add(5, 'up-' + S.plan.seed, 'Ready for harder moves', 'Several of your workouts are now well above where they started. A new plan can bring in harder versions instead of more reps.', { act: 'harder', label: 'Make a harder plan' });
+    if (S.prefs.exp > 1 && lv.filter(([, v]) => v <= .75).length >= 2) add(5, 'down-' + S.plan.seed, 'Let’s make this fit better', 'You’ve found several workouts too hard. A new plan with easier versions will build you up faster.', { act: 'easier', label: 'Make an easier plan' });
+    if (wk >= 4 && hist.length >= 6) add(7, `cycle-${S.plan.seed}-${wk >> 2}`, 'You’ve finished a 4-week cycle', 'Good time for a fresh plan with different moves. Your level carries over.', { act: 'renew', label: 'Make a new plan' });
+    if (phaseOf(S.plan, today).n % 4 === 0) add(9, `easy-${S.plan.seed}-${wk}`, 'Easier week', 'Everything is about 10% lighter this week so your body can catch up. Keep the pace slow and the form clean.');
   }
-  const busy = recent.filter(s => s.reason === 'Busy').length, tired = recent.filter(s => s.reason === 'Tired').length;
-  if (busy >= 2 && S.prefs.mins > 10) add(5, 'busy-' + week, 'Short on time?', 'You skipped a couple of days because you were busy. A shorter workout you do beats a long one you skip.', { act: 'plan', label: 'Make them shorter' });
-  if (tired >= 2) add(6, 'tired-' + week, 'Running low', 'You’ve been tired a few times. Look at your sleep first, then whether you’re eating enough. Easier workouts are fine this week.');
-  const hist = S.history.slice(-12), lv = Object.entries(S.settings.level).filter(([id]) => S.plan.workouts.some(w => w.id === id));
-  if (S.prefs.exp < 3 && lv.filter(([, v]) => v >= 1.3).length >= 2) add(5, 'up-' + S.plan.seed, 'Ready for harder moves', 'Several of your workouts are now well above where they started. A new plan can bring in harder versions instead of more reps.', { act: 'harder', label: 'Make a harder plan' });
-  if (S.prefs.exp > 1 && lv.filter(([, v]) => v <= .75).length >= 2) add(5, 'down-' + S.plan.seed, 'Let’s make this fit better', 'You’ve found several workouts too hard. A new plan with easier versions will build you up faster.', { act: 'easier', label: 'Make an easier plan' });
-  if (wk >= 4 && hist.length >= 6) add(7, `cycle-${S.plan.seed}-${wk >> 2}`, 'You’ve finished a 4-week cycle', 'Good time for a fresh plan with different moves. Your level carries over.', { act: 'renew', label: 'Make a new plan' });
-  if (phaseOf(S.plan, today).n % 4 === 0) add(9, `easy-${S.plan.seed}-${wk}`, 'Easier week', 'Everything is about 10% lighter this week so your body can catch up. Keep the pace slow and the form clean.');
 
   // food and weight
   const f7 = fullDays(last), T = S.target;

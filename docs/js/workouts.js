@@ -1,66 +1,86 @@
-// Workout tab, previews, exercise library and plan builder.
-import { S, save, planned, levelOn, usual, setLevel, workout, allWorkouts, doneDays, setWeight, streak } from './store.js';
+// Today and Workouts tabs, previews, exercise library and plan builder.
+import { S, save, planned, planDone, levelOn, usual, setLevel, workout, allWorkouts, guided, doneDays, streak, onDay, dayBurn, dayTotal, weekStats, weekGoal, kgOn, units, newPlan, newExtras } from './store.js';
 import { EX, EXERCISES } from './exercises.js';
-import { makePlan, minutesOf, planSteps, targetText, tempoOf, paceOf, phaseOf, alternatives, allowed, GOALS, LEVELS, FOCUS, LIMITS } from './planner.js';
+import { minutesOf, planSteps, stepSecs, targetText, tempoOf, paceOf, phaseOf, alternatives, GOALS, LEVELS, FOCUS, LIMITS } from './planner.js';
 import { cycle } from './rig.js';
-import { dayStr, addDays, monday, weekday, fmtDay, dayName, relDay } from './dates.js';
+import { dayStr, addDays, monday, weekday, fmtDay, dayName, relDay, hhmm } from './dates.js';
 import { suggest } from './body.js';
+import { entryText, timeText } from './moves.js';
 import { coachNotes, dismiss, nameOf } from './coach.js';
-import { screens, go, back, refresh, replace, bar, tab } from './nav.js';
-import { $, html, icon, fig, sheet, toast, plural, int, confirmSheet, animate } from './ui.js';
+import { screens, go, refresh, replace, bar, tab } from './nav.js';
+import { $, html, icon, fig, glass, sheet, toast, int, plural } from './ui.js';
 import { startWorkout } from './player.js';
 import { weightSheet, backup } from './progress.js';
 import { sendLog } from './friends.js';
+import { startLog, logAgain, usuals, recentLogs, tile, kcalText } from './log.js';
+import { move } from './moves.js';
 
 const mins = (w, lv) => Math.round(minutesOf(w, lv, S.settings.prepSecs, S.settings.tempo));
 const count = w => w.blocks.reduce((a, b) => a + b.rounds * b.items.length, 0);
 const mainEx = w => (w.blocks.find(b => b.rounds > 1) ?? w.blocks[1] ?? w.blocks[0]).items[0].ex;
+/** Expected calories for a guided workout, counted the same way as in the player. */
+const expect = (w, lv) => Math.round(planSteps(w, lv, S.settings.prepSecs).reduce((a, s) => a + stepSecs(s, S.settings.tempo) * (s.ex ? EX[s.ex].meta.met : 2.5), 0) / 3600 * kgOn(dayStr()));
 const DIFF = [['easy', 'Easier'], ['usual', 'Usual'], ['hard', 'Harder']];
+const quick = max => html`<div class="chips slide">${usuals(max).map(m => html`<button class="chip" data-do="quick" data-id="${m.id}">${m.icon ? `${m.icon} ` : ''}${m.name}</button>`)}</div>`;
 
 // today
-function todayCard(day) {
-  const p = planned(day), done = doneDays().has(day), skip = !done && S.skips[day];
-  if (!p && !S.history.length) { const next = [1, 2, 3, 4, 5, 6].map(i => addDays(day, i)).find(planned); return html`<section class="note"><h2>First workout: ${relDay(next).toLowerCase() === 'tomorrow' ? 'tomorrow' : fmtDay(next, { weekday: 'long' })}</h2><p>${planned(next).w.name}, about ${mins(planned(next).w, 1)} minutes. Or start now if you feel like it.</p><div class="row wrap" style="margin-top:12px"><button class="btn line sm" data-do="start" data-id="${planned(next).w.id}">Start it now</button><button class="btn line sm" data-do="open" data-id="x-stretch">Stretch 10 min</button></div></section>`; }
-  if (!p) return html`<section class="note"><h2>${done ? 'Extra credit' : 'Rest day'}</h2><p>${done ? 'You trained on a rest day. Nice.' : 'Nothing planned. Muscles grow on days like this one. A walk or a stretch is plenty.'}</p><div class="row wrap" style="margin-top:12px"><button class="btn line sm" data-do="open" data-id="x-stretch">Stretch 10 min</button><button class="btn line sm" data-do="swap">Train anyway</button></div></section>`;
-  const { w, swap } = p, lv = levelOn(day, w.id);
-  return html`<section class="today"><div class="row" style="align-items:flex-start"><div class="grow stack tight"><h2>${w.name}</h2><p class="small">${w.focus}</p><p class="strong" style="margin-top:6px">${mins(w, lv)} min · ${count(w)} exercises</p>
-      ${swap ? html`<p class="small">${swap.to === swap.from ? '' : `Instead of ${nameOf(swap.from)}`}${swap.diff !== 'usual' ? `${swap.to === swap.from ? '' : ' · '}${swap.diff === 'easy' ? 'Easier' : 'Harder'} today` : ''}</p>` : ''}
-      ${done ? html`<p class="strong">Done today ✓</p>` : skip ? html`<p class="strong">Skipped${skip.reason ? ` · ${skip.reason}` : ''}</p>` : ''}</div><div class="fig-box">${fig(mainEx(w))}</div></div>
-    <div class="row gap8" style="margin-top:14px"><button class="btn white" data-do="start" data-id="${w.id}">${done ? 'Go again' : skip ? 'Start anyway' : 'Start'}</button><button class="btn ghost" data-do="open" data-id="${w.id}">Preview</button></div>
-    <div class="row between">${done ? '' : html`<button class="btn text" data-do="swap">${icon('swap')}Swap</button><button class="btn text" data-do="skip" data-day="${day}">${icon('skip')}${skip ? 'Edit skip' : 'Skip today'}</button>`}</div></section>`;
+function hero(day) {
+  const p = planned(day), did = planDone(day), all = onDay(day).filter(h => h.completed), secs = all.reduce((a, h) => a + h.secs, 0), kcal = dayBurn(day);
+  const facts = [secs ? `${Math.max(1, Math.round(secs / 60))} min` : '', kcal ? `~${int(kcal)} kcal burned` : ''].filter(Boolean).join(' · ');
+  if (!S.plan) return html`<section class="today"><div class="row top"><div class="grow stack tight"><h2>${all.length ? 'Nice work today' : 'What did you do today?'}</h2><p>${all.length ? facts || plural(all.length, 'workout') : 'Pick something, or search for anything else.'}</p></div>${glass(all.length ? 1 : .08, { cls: 'side' })}</div>${quick(8)}<button class="btn sand big wide" data-do="log">${icon('plus')}${all.length ? 'Log something else' : 'Log a workout'}</button></section>`;
+  if (p && !did) {
+    const { w, swap } = p, lv = levelOn(day, w.id), skip = S.skips[day], one = swap && [swap.to !== swap.from ? `instead of ${nameOf(swap.from)}` : '', swap.diff !== 'usual' ? `${swap.diff === 'easy' ? 'easier' : 'harder'} today` : ''].filter(Boolean).join(', ');
+    return html`<section class="today"><div class="row top"><div class="grow stack tight"><p class="kick">${skip ? `Skipped${skip.reason ? ` · ${skip.reason}` : ''}` : 'Today’s workout'}</p><h2>${w.name}</h2><p class="small">${w.focus}</p>${one ? html`<p class="small">${one.charAt(0).toUpperCase() + one.slice(1)}</p>` : ''}<p class="strong">${mins(w, lv)} min · ${count(w)} exercises</p></div><div class="fig-box">${fig(mainEx(w))}</div></div>
+      <div class="row gap8"><button class="btn sand big grow" data-do="start" data-id="${w.id}">${icon('play')}${skip ? 'Start anyway' : 'Start'}</button><button class="btn ghost" data-do="open" data-id="${w.id}">Preview</button></div>
+      <div class="row acts"><button class="btn text" data-do="swap">${icon('swap')}Swap</button><button class="btn text" data-do="mark">${icon('check')}Did it</button><button class="btn text" data-do="skip" data-day="${day}">${icon('skip')}${skip ? 'Edit skip' : 'Skip'}</button></div></section>`;
+  }
+  if (did) return html`<section class="today"><div class="row top"><div class="grow stack tight"><p class="kick">Today</p><h2>${p ? 'Done for today' : 'Extra credit'}</h2><p>${facts}${p ? '' : ' on a rest day.'}</p></div>${glass(1, { cls: 'side' })}</div><div class="row gap8"><button class="btn ghost grow" data-do="log">${icon('plus')}Log something extra</button></div></section>`;
+  const next = !S.history.length && [1, 2, 3, 4, 5, 6].map(i => addDays(day, i)).find(planned);
+  if (next) { const { w } = planned(next); return html`<section class="note"><h2>First workout: ${relDay(next) === 'Tomorrow' ? 'tomorrow' : fmtDay(next, { weekday: 'long' })}</h2><p>${w.name}, about ${mins(w, 1)} minutes. Or start now if you feel like it.</p><div class="row wrap gap8"><button class="btn fill sm" data-do="start" data-id="${w.id}">Start it now</button><button class="btn line sm" data-do="log">Log something</button></div></section>`; }
+  return html`<section class="note"><h2>${all.length ? 'Extra credit' : 'Rest day'}</h2><p>${all.length ? `${facts} on a rest day. Nice.` : 'Nothing planned. Muscles grow on days like this one. A walk or a stretch is plenty.'}</p><div class="row wrap gap8"><button class="btn fill sm" data-do="log">${icon('plus')}Log an activity</button><button class="btn line sm" data-do="open" data-id="x-stretch">Stretch 10 min</button><button class="btn line sm" data-do="swap">Train anyway</button></div></section>`;
+}
+function draftCard() {
+  const d = S.draft; if (!d?.items.length) return '';
+  return html`<section class="card row"><button class="row grow" data-do="log">${tile(move(d.items[0].id))}<span class="grow"><span class="strong">Unfinished workout</span><br><span class="small muted clip">${d.items.map(e => e.name).join(', ')}</span></span><span class="accent strong">Go on</span></button><button class="icon" data-do="toss" aria-label="Throw the unfinished workout away">${icon('trash')}</button></section>`;
+}
+/** Rows for workouts in the history. */
+export const doneRow = (h, sub) => { const u = units(); return html`<button class="li" data-do="past" data-id="${h.id}">${tile(h.log ? move(h.items[0]?.id) ?? { icon: '' } : { icon: '⏱️' })}<span class="grow"><span class="strong">${h.name}</span><br><span class="small muted clip">${sub ?? (h.log ? h.items.length > 1 ? h.items.map(e => e.name).join(', ') : entryText(h.items[0], u) : plural(h.n, 'exercise'))}</span></span><span class="right"><span class="strong">${h.secs ? `${Math.max(1, Math.round(h.secs / 60))} min` : ''}</span>${h.kcal ? html`<br><span class="small muted">${kcalText(h)}</span>` : ''}</span></button>`; };
+function todayFacts(day) {
+  const h = onDay(day), eaten = dayTotal(day).kcal, m = Math.round(h.reduce((a, x) => a + x.secs, 0) / 60);
+  return html`<section class="card row stats"><button class="stat" data-tab="progress"><span class="num">${m}</span><span class="small">active min</span></button><button class="stat" data-tab="progress"><span class="num burnt">${dayBurn(day) ? `~${int(dayBurn(day))}` : 0}</span><span class="small">kcal burned</span></button><button class="stat" data-tab="food"><span class="num">${int(eaten)}</span><span class="small">kcal eaten</span></button></section>${h.length ? html`<div class="card list">${h.map(x => doneRow(x))}</div>` : ''}`;
 }
 function coachCard() {
   const n = coachNotes()[0]; if (!n) return '';
-  return html`<section class="${n.warn ? 'warn' : 'card'}"><div class="row" style="align-items:flex-start"><div class="grow stack tight"><h3>${n.title}</h3><p>${n.text}</p></div><button class="icon" data-do="hide" data-id="${n.id}" aria-label="Dismiss" style="margin:-8px -8px 0 0">${icon('close')}</button></div>${n.act ? html`<button class="btn soft sm" data-do="coach" data-act="${n.act}" style="margin-top:10px">${n.label}</button>` : ''}</section>`;
+  return html`<section class="${n.warn ? 'warn' : 'card'} tip"><div class="row top"><div class="grow stack tight"><h3>${n.title}</h3><p>${n.text}</p></div><button class="icon" data-do="hide" data-id="${n.id}" aria-label="Dismiss">${icon('close')}</button></div>${n.act ? html`<button class="btn soft sm" data-do="coach" data-act="${n.act}">${n.label}</button>` : ''}</section>`;
 }
-function weekStrip(day) {
-  const m = monday(day), done = doneDays();
-  return html`<div class="week">${[0, 1, 2, 3, 4, 5, 6].map(i => {
-    const d = addDays(m, i), dn = done.has(d), sk = !dn && S.skips[d], off = !planned(d), can = !dn && !off && d <= day && d >= S.plan.made;
-    const inner = html`<span>${dayName(i + 1, 'narrow')}</span><b>${dn ? '✓' : sk ? '–' : Number(d.slice(8))}</b>`, cls = `${d === day ? 'now' : ''} ${dn ? 'done' : sk ? 'skip' : off ? 'off' : ''}`, say = `${dayName(i + 1)}: ${dn ? 'done' : sk ? 'skipped' : off ? 'rest day' : 'planned'}`;
+function weekCard(day) {
+  const m = monday(day), done = doneDays(), w = weekStats(m), goal = weekGoal(m), n = streak(day), got = S.plan ? w.plan : w.days;
+  const head = goal ? S.plan ? `${got} of ${plural(goal, 'workout')}` : `${got} of ${plural(goal, 'active day')}` : plural(w.count, 'workout');
+  const sub = [w.secs ? timeText(Math.round(w.secs / 60) * 60) : '', w.kcal ? `~${int(w.kcal)} kcal` : '', S.plan && w.extra ? `${w.extra} extra` : ''].filter(Boolean).join(' · ');
+  const run = S.plan ? n > 1 ? `${n} workouts in a row` : '' : n > 1 ? `${n} weeks in a row` : '';
+  let missed = false;
+  const strip = [0, 1, 2, 3, 4, 5, 6].map(i => {
+    const d = addDays(m, i), dn = done.has(d), sk = !dn && S.skips[d], off = S.plan && (!planned(d) || !dn && d < S.plan.made), can = S.plan && !dn && !off && d <= day && d >= S.plan.made; if (can && d < day && !sk) missed = true;
+    const inner = html`<span>${dayName(i + 1, 'narrow')}</span><b>${dn ? icon('check') : sk ? '–' : Number(d.slice(8))}</b>`, cls = `${d === day ? 'now' : ''} ${dn ? 'done' : sk ? 'skip' : off || !S.plan ? 'off' : ''}`, say = `${dayName(i + 1)}: ${dn ? 'done' : sk ? 'skipped' : off ? 'nothing planned' : S.plan ? 'planned' : d > day ? 'to come' : 'nothing logged'}`;
     return can ? html`<button class="${cls}" data-do="skip" data-day="${d}" aria-label="${say}. Tap to say why you skipped.">${inner}</button>` : html`<div class="${cls}" role="img" aria-label="${say}">${inner}</div>`;
-  })}</div>`;
+  });
+  return html`<section class="card stack"><div class="row">${glass(goal ? got / goal : w.count ? 1 : 0, { cls: 'mid' })}<div class="grow"><p class="small muted">This week</p><h2>${head}</h2><p class="small muted">${[sub, run].filter(Boolean).join(' · ') || 'The sand runs down as you train.'}</p></div></div><div class="week">${strip}</div>${missed ? html`<p class="small muted">Missed a day? Tap it to note why.</p>` : ''}</section>`;
 }
 screens.home = {
   view() {
-    const day = dayStr(), m = monday(day), done = doneDays(), ph = phaseOf(S.plan, day), n = streak(day), missed = [0, 1, 2, 3, 4, 5, 6].some(i => { const d = addDays(m, i); return d < day && d >= S.plan.made && planned(d) && !done.has(d) && !S.skips[d]; });
+    const day = dayStr();
     return html`<div class="scroll"><div class="col">
-      <header class="row"><div class="grow"><div class="small strong blue">${fmtDay(day, { weekday: 'long', day: 'numeric', month: 'long' })}${n > 1 ? ` · ${n} in a row` : ''}</div><h1>${S.you.name ? `Hi ${S.you.name}` : 'Today'}</h1></div><button class="icon" data-do="go" data-to="settings" aria-label="Settings">${icon('gear')}</button></header>
-      ${todayCard(day)}${coachCard()}${weekStrip(day)}${missed ? html`<p class="small muted">Missed a day? Tap it to note why.</p>` : ''}
-      <div class="row between" style="margin-top:8px"><h2>Your week</h2><span class="small muted">${ph.t}</span></div>
-      <div class="card list">${[1, 2, 3, 4, 5, 6, 7].filter(k => S.plan.week[k]).map(k => {
-        const d = addDays(m, k - 1), { w, swap } = planned(d), lv = levelOn(d, w.id), t = [d === day ? 'today' : '', swap && swap.to !== swap.from ? 'swapped' : '', done.has(d) ? 'done' : S.skips[d] ? 'skipped' : ''].filter(Boolean).join(' · ');
-        return html`<button class="li" data-do="open" data-id="${w.id}"><span style="width:86px" class="${d === day ? 'blue strong' : 'muted'}">${dayName(k)}${t ? html`<br><span class="small">${t}</span>` : ''}</span><span class="grow"><h3>${w.name}</h3><span class="small muted">${w.focus}</span></span><span class="strong">${mins(w, lv)} min</span></button>`;
-      })}</div>
-      <button class="btn line wide" data-do="go" data-to="plan">${icon('edit')}Change my plan</button>
-      <button class="btn line wide" data-do="go" data-to="library">All ${EXERCISES.length} exercises</button></div></div>`;
+      <header class="row"><div class="grow"><p class="small strong accent">${fmtDay(day, { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>${S.you.name ? `Hi ${S.you.name}` : 'Today'}</h1></div><button class="icon" data-do="go" data-to="settings" aria-label="Settings">${icon('gear')}</button></header>
+      ${draftCard()}${hero(day)}${todayFacts(day)}${weekCard(day)}${coachCard()}</div></div>`;
   },
   do: {
-    start: b => begin(b.dataset.id, true), open: b => go('preview', { id: b.dataset.id }), swap: () => swapSheet(dayStr()), skip: b => skipSheet(b.dataset.day),
+    start: b => begin(b.dataset.id, true), open: b => go('preview', { id: b.dataset.id }), swap: () => swapSheet(dayStr()), skip: b => skipSheet(b.dataset.day), mark: () => markDone(dayStr()),
+    log: () => startLog(), quick: b => startLog(b.dataset.id), past: b => go('past', { id: Number(b.dataset.id) }),
+    toss() { const d = S.draft; S.draft = null; save(); refresh(); toast('Thrown away', 'Undo', () => { S.draft = d; save(); refresh(); }); },
     hide(b) { dismiss(b.dataset.id); refresh(); },
     coach(b) {
       const a = b.dataset.act;
-      if (a === 'stretch') go('preview', { id: 'x-stretch' }); else if (a === 'plan') go('plan'); else if (a === 'weigh') weightSheet(); else if (a === 'backup') backup(); else if (a === 'send') sendLog();
+      if (a === 'stretch') go('preview', { id: 'x-stretch' }); else if (a === 'plan') go('plan'); else if (a === 'weigh') weightSheet(); else if (a === 'backup') backup(); else if (a === 'send') sendLog(); else if (a === 'log') startLog();
       else if (a === 'retarget') { const s = suggest(S.you, S.goal); Object.assign(S.target, { kcal: s.kcal, protein: s.protein, kg: S.you.kg }); save(); refresh(); toast(`Target set to ${int(s.kcal)} kcal`); }
       else { if (a === 'harder') S.prefs.exp = Math.min(3, S.prefs.exp + 1); if (a === 'easier') S.prefs.exp = Math.max(1, S.prefs.exp - 1); newPlan(); go('planready'); }
     },
@@ -71,7 +91,43 @@ function begin(id, today) {
   startWorkout(id, { level: levelOn(day, id), diff: mine && p.swap?.diff !== 'usual' ? p.swap?.diff ?? '' : '', swapFor: mine && p.swap && p.swap.to !== p.swap.from ? p.swap.from ?? '' : '' });
   go('player');
 }
-export function newPlan() { S.plan = makePlan({ goal: S.goal, prefs: S.prefs }); S.settings.level = {}; const t = dayStr(); for (const d in S.swaps) if (d >= t) delete S.swaps[d]; save(); }
+export const startAgain = id => go('preview', { id });
+/** Records the day's planned workout without playing it. */
+function markDone(day) {
+  const { w, swap } = planned(day), lv = levelOn(day, w.id), skip = S.skips[day];
+  const h = { id: Date.now(), day, time: hhmm(), workout: w.id, name: w.name, secs: mins(w, lv) * 60, n: count(w), completed: true, kcal: expect(w, lv), level: lv, diff: swap && swap.diff !== 'usual' ? swap.diff : '', swapFor: swap && swap.to !== swap.from ? swap.from : '', feel: '' };
+  S.history.push(h); delete S.skips[day]; save(); refresh();
+  toast(`${w.name} marked as done`, 'Undo', () => { S.history = S.history.filter(x => x !== h); if (skip) S.skips[day] = skip; save(); refresh(); });
+}
+
+// workouts tab
+const guideRow = w => html`<button class="li" data-do="go" data-to="preview" data-p="${JSON.stringify({ id: w.id })}"><span class="tile" aria-hidden="true">${fig(mainEx(w), true)}</span><span class="grow"><span class="strong">${w.name}</span><br><span class="small muted clip">${w.focus}</span></span><span class="strong">${mins(w, levelOn(dayStr(), w.id))} min</span></button>`;
+screens.train = {
+  view() {
+    const day = dayStr(), m = monday(day), rec = recentLogs(4), u = units();
+    const again = rec.length ? html`<h2>Do it again</h2><div class="card list">${rec.map(h => html`<button class="li" data-do="again" data-id="${h.id}">${tile(move(h.items[0]?.id))}<span class="grow"><span class="strong">${h.name}</span><br><span class="small muted clip">${h.items.map(e => entryText(e, u) || e.name).join(', ')}</span></span>${icon('repeat')}</button>`)}</div>` : '';
+    const lib = html`<div class="card list"><button class="li" data-do="go" data-to="library"><span class="tile" aria-hidden="true">${fig('lunge', true)}</span><span class="grow"><span class="strong">Exercise library</span><br><span class="small muted">All ${EXERCISES.length} moves, with form tips and pace</span></span>${icon('next')}</button></div>`;
+    const ph = S.plan && phaseOf(S.plan, day);
+    return html`<div class="scroll"><div class="col"><header class="row"><h1 class="grow">Workouts</h1><button class="btn sand sm" data-do="log">${icon('plus')}Log a workout</button></header>
+      ${S.plan ? html`<div class="row between base"><h2>Your week</h2><span class="small muted">${ph.t}</span></div>
+      <div class="card list">${[1, 2, 3, 4, 5, 6, 7].map(k => {
+        const d = addDays(m, k - 1), p = planned(d), now = d === day, w = p?.w;
+        if (!p) return html`<div class="li rest"><span class="day ${now ? 'accent strong' : 'muted'}">${dayName(k, 'short')}</span><span class="grow muted">Rest</span></div>`;
+        const t = [now ? 'today' : '', p.swap && p.swap.to !== p.swap.from ? 'swapped' : '', planDone(d) ? 'done' : S.skips[d] ? 'skipped' : ''].filter(Boolean).join(', ');
+        return html`<button class="li" data-do="go" data-to="preview" data-p="${JSON.stringify({ id: w.id })}"><span class="day ${now ? 'accent strong' : 'muted'}">${dayName(k, 'short')}</span><span class="grow"><span class="strong">${w.name}</span>${t ? html` <span class="tagged ${planDone(d) ? 'ok' : ''}">${t}</span>` : ''}<br><span class="small muted clip">${w.focus}</span></span><span class="strong">${mins(w, levelOn(d, w.id))} min</span></button>`;
+      })}</div><button class="btn line wide" data-do="go" data-to="plan">${icon('edit')}Change my plan</button>${again}` : again}
+      <div class="row between base"><h2>${S.plan ? 'Short and guided' : 'Follow along'}</h2>${S.plan ? '' : html`<button class="btn text sm" data-do="tune">Adjust</button>`}</div>${S.plan ? '' : html`<p class="muted small">Animated workouts with voice, rep counting and rest timers.</p>`}
+      <div class="card list">${guided().map(guideRow)}</div>${lib}
+      ${S.plan ? '' : html`<section class="note"><h2>Want a plan instead?</h2><p>Pick your days and minutes, and get a week of guided workouts that adjusts to you. Your log stays.</p><button class="btn fill sm" data-do="go" data-to="plan">Make me a plan</button></section>`}</div></div>`;
+  },
+  do: { log: () => startLog(), again: b => logAgain(S.history.find(h => h.id === Number(b.dataset.id))), tune: tuneSheet },
+};
+/** Level and limits for the short guided workouts, for people without a plan. */
+async function tuneSheet() {
+  const P = structuredClone(S.prefs), body = () => html`<div class="f">Level<div class="seg">${[[1, 'New'], [2, 'Sometimes'], [3, 'A lot']].map(([k, l]) => html`<button data-do="exp" data-v="${k}" aria-pressed="${k === P.exp}">${l}</button>`)}</div></div><div class="f">Go easy on<div class="chips">${Object.entries(LIMITS).map(([k, l]) => html`<button class="chip" data-do="flip" data-k="avoid" data-v="${k}" aria-pressed="${P.avoid.includes(k)}">${l}</button>`)}</div></div>${dumbbells(P)}<button class="btn fill wide" data-do="ok">Save</button>`;
+  const again = d => { $('.body', d).innerHTML = body(); }, on = d => prefHandlers(P, () => again(d));
+  if (await sheet('Adjust the guided workouts', body(), { exp: (b, _, d) => { P.exp = Number(b.dataset.v); again(d); }, flip: (b, _, d) => on(d).flip(b), db: (b, _, d) => on(d).db(b), ok: (_, c) => c(true) })) { S.prefs = P; newExtras(); refresh(); toast('Guided workouts updated'); }
+}
 
 async function swapSheet(day) {
   const p = planned(day), cur = S.swaps[day]; let to = p?.w.id ?? 'x-quick', diff = cur?.diff ?? 'usual';
@@ -100,11 +156,11 @@ const exRow = (id, target, swap) => html`<div class="card row" style="padding:8p
 screens.preview = {
   view({ id }) {
     const w = workout(id); if (!w) return html`${bar('Workout')}<div class="col"><p>This workout is no longer in your plan.</p></div>`;
-    const day = dayStr(), lv = levelOn(day, id), one = S.swaps[day]?.to === id && S.swaps[day].diff !== 'usual', steps = planSteps(w, lv, 0).filter(s => s.ex && s.round === 1), ph = phaseOf(S.plan, day);
+    const day = dayStr(), lv = levelOn(day, id), one = S.swaps[day]?.to === id && S.swaps[day].diff !== 'usual', steps = planSteps(w, lv, 0).filter(s => s.ex && s.round === 1), ph = S.plan ? phaseOf(S.plan, day) : { m: 1 }, burnt = expect(w, lv);
     return html`${bar(w.name)}<div class="scroll"><div class="col gap8" style="padding-top:4px"><p class="muted">${w.focus}</p>
       <div class="card row"><div class="grow"><div class="strong">Difficulty ${Math.round(usual(id) * 100)}%</div><div class="small muted">${one ? 'Plus today’s one-off change from Swap.' : ph.m !== 1 ? `${ph.t}, so today runs at ${Math.round(lv * 100)}%.` : 'Scales reps and times. Your feedback moves it 10%.'}</div></div><button class="icon" data-do="lv" data-v="-0.1" aria-label="Easier">${icon('minus')}</button><button class="icon" data-do="lv" data-v="0.1" aria-label="Harder">${icon('plus')}</button></div>
       ${w.blocks.map(b => html`<div class="row between" style="margin-top:12px"><h2>${b.name}</h2><span class="small muted">${b.rounds > 1 ? `${b.rounds} rounds · ` : ''}${b.rest} s rest</span></div>${steps.filter(s => s.block === b.name).map(s => exRow(s.ex, targetText(s), true))}`)}</div></div>
-      <div class="foot"><button class="btn fill wide" data-do="start" data-id="${id}">Start · ${mins(w, lv)} min</button></div>`;
+      <div class="foot"><button class="btn fill wide" data-do="start" data-id="${id}">${icon('play')}Start · ${mins(w, lv)} min${burnt ? ` · ~${int(burnt)} kcal` : ''}</button></div>`;
   },
   do: {
     start: b => begin(b.dataset.id, true),
@@ -121,7 +177,7 @@ screens.preview = {
 };
 
 // exercises
-export const tempoSliders = id => { const t = tempoOf(id, S.settings.tempo); return html`${EX[id].knobs.map(k => html`<label class="f"><span class="row between"><span>${k.label}</span><output class="strong ink">${t[k.key]} s</output></span><input type="range" name="t" data-k="${k.key}" min="${k.min}" max="${k.max}" step="${k.step}" value="${t[k.key]}" style="width:100%;height:32px;accent-color:var(--blue)"></label>`)}<p class="small muted" data-pace>About ${paceOf(id, t)} a minute. The figure, counter and voice all follow this pace.</p>`; };
+export const tempoSliders = id => { const t = tempoOf(id, S.settings.tempo); return html`${EX[id].knobs.map(k => html`<label class="f"><span class="row between"><span>${k.label}</span><output class="strong ink">${t[k.key]} s</output></span><input type="range" name="t" data-k="${k.key}" min="${k.min}" max="${k.max}" step="${k.step}" value="${t[k.key]}" style="width:100%;height:44px;accent-color:var(--main)"></label>`)}<p class="small muted" data-pace>About ${paceOf(id, t)} a minute. The figure, counter and voice all follow this pace.</p>`; };
 export function setTempo(id, el, onCycle) {
   const a = cycle(EX[id], tempoOf(id, S.settings.tempo)), v = Math.round(el.value * 100) / 100;
   (S.settings.tempo[id] ??= {})[el.dataset.k] = v; save();
@@ -129,9 +185,9 @@ export function setTempo(id, el, onCycle) {
 }
 export const tempoHandlers = (id, _, onCycle) => ({ 'input:t': el => setTempo(id, el, onCycle) });
 screens.exercise = {
-  view: ({ id }) => html`${bar(EX[id].name)}<div class="scroll"><div class="col"><div class="stage info">${fig(id)}</div><p class="strong blue">${EX[id].muscles}</p><ul class="stack gap8" style="margin:0;padding-left:20px">${EX[id].tips.map(t => html`<li>${t}</li>`)}</ul>
-    <div class="row between" style="margin-top:10px"><h2>Pace</h2>${S.settings.tempo[id] ? html`<button class="btn text" data-do="reset">Reset</button>` : ''}</div>${tempoSliders(id)}</div></div>`,
-  on: { 'input:t': (el, { id }) => setTempo(id, el) }, do: { reset(_, { id }) { delete S.settings.tempo[id]; save(); refresh(); } },
+  view: ({ id }) => html`${bar(EX[id].name)}<div class="scroll"><div class="col"><div class="stage info">${fig(id)}</div><p class="strong accent">${EX[id].muscles}</p><ul class="stack gap8" style="margin:0;padding-left:20px">${EX[id].tips.map(t => html`<li>${t}</li>`)}</ul>
+    <div class="row between" style="margin-top:10px"><h2>Pace</h2>${S.settings.tempo[id] ? html`<button class="btn text" data-do="reset">Reset</button>` : ''}</div>${tempoSliders(id)}</div></div><div class="foot"><button class="btn line wide" data-do="log">${icon('plus')}Log this exercise</button></div>`,
+  on: { 'input:t': (el, { id }) => setTempo(id, el) }, do: { log: (_, { id }) => startLog(id), reset(_, { id }) { delete S.settings.tempo[id]; save(); refresh(); } },
 };
 let area = '';
 screens.library = {
@@ -145,7 +201,8 @@ const multi = (obj, cur, name) => html`<div class="chips">${Object.entries(obj).
 export const daysAndTime = P => html`<h2>Which days?</h2><div class="week">${[1, 2, 3, 4, 5, 6, 7].map(d => html`<button type="button" class="${P.weekdays.includes(d) ? 'done' : ''}" data-do="day" data-v="${d}" aria-pressed="${P.weekdays.includes(d)}" aria-label="${dayName(d)}"><span>${dayName(d, 'narrow')}</span><b>${P.weekdays.includes(d) ? '✓' : ''}</b></button>`)}</div>
   <h2>How long each time?</h2><div class="chips">${[10, 15, 20, 30, 45].map(m => html`<button type="button" class="chip" data-do="mins" data-v="${m}" aria-pressed="${m === P.mins}">${m} min</button>`)}</div>`;
 export const focusAndLimits = P => html`<h2>Anything to focus on?</h2><p class="muted small">Up to two. Leave empty for a balanced week.</p>${multi(FOCUS, P.focus, 'focus')}<h2>Anything to go easy on?</h2><p class="muted small">Moves that load these are left out completely.</p>${multi(LIMITS, P.avoid, 'avoid')}
-  <h2>Equipment</h2><button type="button" class="toggle card" style="padding:12px 16px" role="switch" aria-checked="${P.db}" data-do="db"><span class="grow"><span class="strong">I have dumbbells</span><br><span class="small muted">Or filled water bottles. Adds curls, rows and presses.</span></span><i></i></button>`;
+  <h2>Equipment</h2>${dumbbells(P)}`;
+const dumbbells = P => html`<button type="button" class="toggle card" role="switch" aria-checked="${P.db}" data-do="db"><span class="grow"><span class="strong">I have dumbbells</span><br><span class="small muted">Or filled water bottles. Adds curls, rows and presses.</span></span><i></i></button>`;
 export const prefHandlers = (P, again) => ({
   flip(b) { const l = P[b.dataset.k], v = b.dataset.v, i = l.indexOf(v); if (i >= 0) l.splice(i, 1); else { l.push(v); if (b.dataset.k === 'focus' && l.length > 2) l.shift(); } again(); },
   day(b) { const d = Number(b.dataset.v), i = P.weekdays.indexOf(d); if (i >= 0) { if (P.weekdays.length > 1) P.weekdays.splice(i, 1); else toast('Pick at least one day.'); } else P.weekdays.push(d); P.weekdays.sort(); again(); },
@@ -153,7 +210,7 @@ export const prefHandlers = (P, again) => ({
 });
 let D = null;
 screens.plan = {
-  view: () => { D ??= { goal: S.goal, prefs: structuredClone(S.prefs) }; return html`${bar('Change my plan')}<div class="scroll"><div class="col"><h2>Goal</h2>${picks(GOALS, D.goal, 'goal')}<h2>Level</h2>${picks(LEVELS, D.prefs.exp, 'exp')}${daysAndTime(D.prefs)}${focusAndLimits(D.prefs)}</div></div><div class="foot"><button class="btn fill wide" data-do="make">Make my plan</button></div>`; },
+  view: () => { D ??= { goal: S.goal, prefs: structuredClone(S.prefs) }; return html`${bar(S.plan ? 'Change my plan' : 'Make a plan')}<div class="scroll"><div class="col"><h2>Goal</h2>${picks(GOALS, D.goal, 'goal')}<h2>Level</h2>${picks(LEVELS, D.prefs.exp, 'exp')}${daysAndTime(D.prefs)}${focusAndLimits(D.prefs)}</div></div><div class="foot"><button class="btn fill wide" data-do="make">Make my plan</button></div>`; },
   leave() { D = null; },
   do: {
     set(b) { if (b.dataset.k === 'goal') D.goal = b.dataset.v; else D.prefs.exp = Number(b.dataset.v); refresh(); },
@@ -166,7 +223,7 @@ screens.plan = {
   },
 };
 screens.planready = {
-  view: () => html`${bar('Your new plan')}<div class="scroll"><div class="col"><div class="card list">${[1, 2, 3, 4, 5, 6, 7].map(k => { const w = workout(S.plan.week[k]); return w ? html`<button class="li" data-do="go" data-to="preview" data-p="${JSON.stringify({ id: w.id })}"><span style="width:44px" class="strong blue">${dayName(k, 'short')}</span><span class="grow"><h3>${w.name}</h3><span class="small muted">${w.focus}</span></span><span class="strong">${mins(w, 1)} min</span></button>` : html`<div class="li muted"><span style="width:44px">${dayName(k, 'short')}</span><span>Rest</span></div>`; })}</div>
+  view: () => html`${bar('Your new plan')}<div class="scroll"><div class="col"><div class="card list">${[1, 2, 3, 4, 5, 6, 7].map(k => { const w = workout(S.plan.week[k]); return w ? html`<button class="li" data-do="go" data-to="preview" data-p="${JSON.stringify({ id: w.id })}"><span class="day strong accent">${dayName(k, 'short')}</span><span class="grow"><h3>${w.name}</h3><span class="small muted">${w.focus}</span></span><span class="strong">${mins(w, 1)} min</span></button>` : html`<div class="li rest muted"><span class="day">${dayName(k, 'short')}</span><span>Rest</span></div>`; })}</div>
     <h2>Why this plan</h2><ul class="stack gap8" style="margin:0;padding-left:20px">${S.plan.why.map(t => html`<li>${t}</li>`)}</ul><button class="btn line wide" data-do="again">${icon('swap')}Shuffle for different moves</button></div></div><div class="foot"><button class="btn fill wide" data-do="ok">Looks good</button></div>`,
   do: { again() { newPlan(); refresh(); toast('Shuffled'); }, ok: () => tab('home') },
 };

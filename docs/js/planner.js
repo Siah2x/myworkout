@@ -118,6 +118,12 @@ function arrange(types, days) {
   return best.o;
 }
 
+/** Short guided workouts for swaps, rest days and people without a plan. */
+export function makeExtras({ goal, prefs, seed = Math.floor(Math.random() * 1e9) }) {
+  const extra = (t, id, name, mins) => build(t, id, name, { ...prefs, mins, focus: [] }, goal, picker(prefs, goal, rng(seed + mins)));
+  return [extra('full', 'x-quick', 'Quick 10 minutes', 10), extra('easy', 'x-quiet', 'Quiet cardio, no jumping', 15), extra('mobility', 'x-stretch', 'Stretch & unwind', 10)];
+}
+
 export function makePlan({ goal, prefs, today = dayStr(), seed = Math.floor(Math.random() * 1e9) }) {
   const days = [...new Set(prefs.weekdays)].sort((a, b) => a - b), n = Math.max(1, days.length), rand = rng(seed), why = [];
   let types = [...SPLIT[goal][Math.min(6, n) - 1]];
@@ -143,12 +149,10 @@ export function makePlan({ goal, prefs, today = dayStr(), seed = Math.floor(Math
     week[days[i]] = id;
     return build(t, id, NAMES[t][k - 1] ?? `${NAMES[t][0]} ${k}`, prefs, goal, pick);
   });
-  // extras for swaps and quick days
-  const extra = (t, id, name, mins) => build(t, id, name, { ...prefs, mins, focus: [] }, goal, picker(prefs, goal, rng(seed + mins)));
-  const extras = [extra('full', 'x-quick', 'Quick 10 minutes', 10), extra('easy', 'x-quiet', 'Quiet cardio, no jumping', 15), extra('mobility', 'x-stretch', 'Stretch & unwind', 10)];
+  const extras = makeExtras({ goal, prefs, seed });
 
   const c = t => types.filter(x => x === t).length, days2 = k => `${k} ${k === 1 ? 'day' : 'days'}`;
-  why.push(`${n} ${n === 1 ? 'workout' : 'workouts'} a week of about ${prefs.mins} minutes${n < 7 ? `, with ${days2(7 - n)} to rest` : ', with one easy recovery day'}.`);
+  why.push(`${n} ${n === 1 ? 'workout' : 'workouts'} a week of about ${prefs.mins} minutes, ${n < 7 ? `and ${days2(7 - n)} to rest` : 'one of them an easy recovery day'}.`);
   if (goal === 'fat') why.push('Strength work keeps your muscle while you lose fat, and the intervals raise your heart rate.');
   if (goal === 'muscle') why.push('Slow lowering and a little more rest, because effort per set is what builds muscle.');
   if (goal === 'fit') why.push('Strength, stamina and core are spread across the week.');
