@@ -1,0 +1,400 @@
+// Built-in food table. Values are per 100 g as eaten: kcal | protein | carbs | fat. Typical figures, rounded.
+// id | Name | other search words | kcal | P | C | F | serving:grams;serving:grams | dish names the photo model knows (~ between them)
+// After editing: node tools/build-foods.mjs
+
+# Eggs & dairy
+egg|Egg, boiled|hard boiled eggs|155|12.6|1.1|10.6|1 egg:50;2 eggs:100;3 eggs:150|Tea egg~Soy egg~Deviled egg~Century egg
+eggfried|Egg, fried|sunny side up|196|13.6|0.8|14.8|1 egg:46;2 eggs:92;3 eggs:138|Çılbır
+eggscr|Eggs, scrambled|scrambled egg|166|11|2|12.2|1 egg:60;2 eggs:120;3 eggs:180|Creamed eggs on toast~Migas
+omelette|Omelette|cheese omelet|180|12|2|13.8|2 eggs:125;3 eggs:185|Omelette~Khai yat sai~Gyeran-jjim~Chinese steamed eggs~Chawanmushi
+eggwhite|Egg whites||52|10.9|0.7|0.2|1 white:33;3 whites:100|
+eggbened|Eggs Benedict||230|11|13|15|1 egg on muffin:150;2 eggs:300|Eggs Benedict~Eggs Neptune~Eggs Sardou
+shakshuka|Shakshuka|eggs in tomato|90|5.5|6|5|1 bowl:300|Shakshouka~Menemen~Huevos rancheros~Piperade
+milkwhole|Milk, whole|full cream|61|3.2|4.8|3.3|1 glass:250;splash:30|
+milksemi|Milk, semi-skimmed|2% low fat|48|3.4|4.8|1.7|1 glass:250;splash:30|
+milkskim|Milk, skimmed|nonfat|35|3.4|5|0.1|1 glass:250;splash:30|
+soymilk|Soy milk||43|3.3|3.5|1.8|1 glass:250|Douzhi
+oatmilk|Oat milk||47|1|7|1.5|1 glass:250;splash:30|
+almondmilk|Almond milk, unsweetened||15|0.6|0.3|1.2|1 glass:250|
+yogurtgreek|Greek yogurt, plain|yoghurt|97|9|3.9|5|1 pot:170;1 cup:245;2 tbsp:40|
+yogurtgreek0|Greek yogurt, 0% fat|nonfat skyr|59|10.3|3.6|0.4|1 pot:170;1 cup:245|
+yogurt|Yogurt, plain|yoghurt|61|3.5|4.7|3.3|1 pot:150;1 cup:245|Raita~Cacık~Tarator
+yogurtfruit|Yogurt, fruit|flavoured yoghurt|95|4|16|1.8|1 pot:150|
+parfait|Yogurt parfait with granola||130|5|20|3.6|1 cup:220|Parfait
+cheddar|Cheese, cheddar|cheese slice|403|23|3.1|33|1 slice:25;1 handful grated:30|
+mozz|Cheese, mozzarella||280|22|2.2|20|1 slice:28;half ball:62|
+cheeseslice|Cheese, processed slice|american cheese eden|300|16|8|23|1 slice:20|
+cottage|Cottage cheese||98|11|3.4|4.3|half cup:113;1 cup:225|
+feta|Feta||264|14|4|21|1 piece:30|
+parmesan|Parmesan||420|36|4|28|1 tbsp:7;30 g:30|
+creamcheese|Cream cheese||342|6|4|34|1 tbsp:15;2 tbsp:30|
+butter|Butter||717|0.9|0.1|81|1 tsp:5;1 tbsp:14|
+cream|Cream, whipping||340|2.8|2.7|36|1 tbsp:15;splash:30|
+
+# Fruit
+apple|Apple||52|0.3|14|0.2|1 small:140;1 medium:180;1 large:220|
+banana|Banana|saging|89|1.1|23|0.3|1 small:90;1 medium:118;1 large:136|
+orange|Orange|mandarin clementine|47|0.9|12|0.1|1 medium:130;1 mandarin:75|
+grapes|Grapes||69|0.7|18|0.2|1 handful:80;1 cup:150|
+strawberry|Strawberries||32|0.7|7.7|0.3|1 handful:80;1 cup:150|
+blueberry|Blueberries||57|0.7|14.5|0.3|1 handful:70;1 cup:148|
+mango|Mango||60|0.8|15|0.4|half:100;1 cup:165;1 whole:200|
+pineapple|Pineapple||50|0.5|13|0.1|1 slice:85;1 cup:165|
+watermelon|Watermelon||30|0.6|7.6|0.2|1 wedge:280;1 cup:152|
+melon|Melon|cantaloupe|34|0.8|8.2|0.2|1 wedge:100;1 cup:160|
+pear|Pear||57|0.4|15|0.1|1 medium:178|
+peach|Peach|nectarine|39|0.9|9.5|0.3|1 medium:150|
+papaya|Papaya||43|0.5|11|0.3|1 cup:145|
+kiwi|Kiwi||61|1.1|15|0.5|1 fruit:70|
+avocado|Avocado||160|2|8.5|14.7|half:70;1 whole:140|
+dates|Dates||280|2.5|75|0.4|1 date:8;3 dates:24;1 medjool:24|
+raisins|Raisins|dried fruit|299|3.1|79|0.5|1 small box:40;1 tbsp:9|
+fruitsalad|Fruit salad|mixed fruit|50|0.7|12.5|0.2|1 cup:175|Ambrosia~Bionico
+coconut|Coconut flesh||354|3.3|15|33|1 piece:45|
+
+# Vegetables & salads
+broccoli|Broccoli||35|2.4|7.2|0.4|1 cup:156;1 handful:80|
+carrot|Carrots||41|0.9|9.6|0.2|1 medium:61;1 cup:128|
+cucumber|Cucumber||15|0.7|3.6|0.1|half:100;1 cup:104|Pickled cucumber~Tsukemono
+tomato|Tomato||18|0.9|3.9|0.2|1 medium:123;5 cherry:85|Pico de gallo
+spinach|Spinach, cooked||23|3|3.8|0.3|1 cup:180;1 handful raw:30|Spanakorizo~Namul
+cabbage|Cabbage, cooked||23|1.3|5.5|0.1|1 cup:150|
+onion|Onion||40|1.1|9.3|0.1|half:55;1 medium:110|
+pepper|Bell pepper|capsicum|28|1|6.5|0.2|1 medium:120|
+mushroom|Mushrooms||28|2.2|5.3|0.5|1 cup:156|
+greenbeans|Green beans|sitaw|35|1.9|7.9|0.3|1 cup:125|Green bean casserole
+corn|Sweetcorn|corn on the cob maize|96|3.4|21|1.5|1 cob:100;half cup:82|Elote~Creamed corn~Succotash~Corn pudding
+peas|Peas||84|5.4|15.6|0.2|half cup:80|
+eggplant|Eggplant, cooked|aubergine talong|35|0.8|8.7|0.2|1 cup:99|Eggplant Salad~Zaalouk~Matbukha~Yuxiang~Ajapsandali
+okra|Okra|lady finger|22|1.9|4.5|0.2|half cup:80|
+stirveg|Stir-fried vegetables|chopsuey|65|2.5|7.5|3|1 cup:160;1 plate:250|Buddha's delight~Usal~Kuluban
+roastveg|Roast vegetables|ratatouille grilled|75|1.6|9|3.8|1 cup:180|Ratatouille~Escalivada~Pisto~Lecsó~Caponata
+garden|Garden salad, no dressing|green salad lettuce|20|1.2|3.8|0.2|1 side bowl:100;1 big bowl:220|Garden salad
+greeksalad|Greek salad||105|3.3|5|8.3|1 bowl:250|Greek salad~Fattoush~Shopska salad
+caesar|Caesar salad||160|6|7|12.5|1 bowl:220|
+cobb|Chicken salad bowl|cobb salad|130|11|4|8|1 bowl:300|Cobb salad~Seven-layer salad~Michigan salad
+nicoise|Tuna salad|nicoise|140|11|5|8.5|1 bowl:250;half cup:100|Salade niçoise~Poke~Koi~Cappon magro
+coleslaw|Coleslaw||150|1|12|11|half cup:100|Coleslaw
+potatosalad|Potato salad||143|2.7|11|8.2|half cup:125|Potato salad~Salată de boeuf~Kartoffelkäse
+macsalad|Macaroni or pasta salad||200|4|21|11|half cup:120;1 cup:200|Macaroni salad~Pasta salad
+caprese|Caprese salad||160|9|3.5|12.5|1 plate:200|Caprese salad
+waldorf|Waldorf or apple salad||150|1.5|13|11|1 cup:150|Waldorf salad~Snickers salad~Glorified rice~Frogeye salad~Watergate salad
+tabbouleh|Tabbouleh||120|2.3|12|7.5|1 cup:160|Tabbouleh~Kosambari
+papayasalad|Papaya salad|som tam|65|2|11|1.8|1 plate:200|Asinan~Miang kham
+kimchi|Kimchi||23|1.7|4|0.5|1 side:50|Kimchi~Baek-kimchi~Nabak-kimchi~Dongchimi~Gundruk~Pao cai
+seaweed|Seaweed salad||70|1.5|10|3|1 side:80|
+stuffedpep|Stuffed peppers||105|6|9|5|1 pepper:200|Stuffed peppers~Karnıyarık~Chile relleno~Rajas con crema
+
+# Rice, grains & bread
+rice|White rice, cooked|jasmine basmati steamed kanin|130|2.7|28|0.3|1 cup:158;half cup:80;1 bowl:200;1 big plate:300|White rice~Ketupat~Lontong~Lemang~Chitranna~Kateh~Ogok-bap~Kiritanpo
+ricebrown|Brown rice, cooked||123|2.7|25.6|1|1 cup:195;half cup:98|
+garlicrice|Garlic rice|sinangag|180|3|30|5|1 cup:160|
+friedrice|Fried rice|yangchow chahan|170|5|24|5.8|1 cup:170;1 plate:300;1 big plate:400|Fried rice~Chahan~Arroz chaufa~Yangzhou fried rice~Kimchi fried rice~Thai fried rice~American fried rice~Hokkien fried rice~Dirty rice~Charleston red rice~Takikomi gohan~Kamameshi
+pilaf|Rice pilaf|pulao spanish rice|155|3.2|26|4.2|1 cup:180|Pilaf~Spanish rice~Tahri~Vangibath~Puliyogare~Rice and gravy~Sarma rice
+coconutrice|Coconut rice|nasi lemak|185|3.2|27|7|1 cup:180;1 plate with sides:350|Coconut rice~Nasi lemak~Nasi liwet~Nasi dagang
+biryani|Biryani|chicken biryani|165|8.5|20|5.5|1 cup:200;1 plate:350|Hyderabadi biryani~Mandi~Majboos~Quzi~Saleeg~Maqluba~Kabuni
+jollof|Jollof rice||150|3|25|4.3|1 cup:200;1 plate:350|Jollof rice~Thieboudienne~Waakye
+riceplate|Rice plate with meat|cai fan mixed rice|155|7.5|19.5|5|1 plate:400|Nasi campur~Dal bhat~Loco moco~Hayashi rice~Thali~Sadhya~Nasi timbel~Arroz a la cubana~Bento~Cơm tấm~Claypot chicken rice~Duck rice~Hainanese curry rice~Hawaiian haystack~Bandeja paisa~Pabellón criollo
+chickenrice|Hainanese chicken rice||160|9|17|6|1 plate:400|Hainanese chicken rice~Wenchang chicken
+donburi|Rice bowl with beef or chicken|gyudon donburi|150|7.5|19|4.8|1 bowl:400|Gyūdon~Oyakodon~Butajiru~Bibimbap~Tekkadon~Bò lúc lắc
+katsudon|Katsudon||185|9|21|7|1 bowl:420|Katsudon~Katsu curry
+omurice|Omurice||170|6.5|20|7|1 plate:350|Omurice
+risotto|Risotto||145|4|20|5|1 bowl:300|Risotto~Riso patate e cozze~Arròs negre
+paella|Paella|seafood rice|150|8|18|5|1 plate:350|Paella~Arroz con pollo~Portuguese seafood rice~Jambalaya~Fideuà~Galinhada~Chicken bog
+redbeansrice|Rice and beans|red beans gallo pinto|140|5.5|24|2.5|1 cup:220|Red beans and rice~Hoppin' John~Kushari
+porridgerice|Rice porridge|congee lugaw arroz caldo jook|60|2.5|10|1.2|1 bowl:350|Congee~Teochew porridge~Zosui~Chazuke~Tamago kake gohan~Champorado~Keşkek~Harees
+sushi|Sushi, mixed|maki nigiri|150|6|26|2.5|1 piece:28;6 pieces:170;10 pieces:280|Sushi~Osechi
+gimbap|Kimbap or onigiri|gimbap rice ball|160|4.5|28|3.2|1 onigiri:110;1 roll:230|Gimbap~Onigiri~Spam musubi~Cifantuan
+stickyrice|Sticky rice, sweet|suman mango sticky rice|210|3|38|5.5|1 piece:100;1 plate:200|Mango sticky rice~Suman~Zongzi~Bánh chưng~Xôi~Lo mai gai~Yaksik~Serabi~Sekihan
+quinoa|Quinoa, cooked||120|4.4|21|1.9|1 cup:185|
+couscous|Couscous, cooked||112|3.8|23|0.2|1 cup:157|Couscous
+oats|Oatmeal, cooked with water|porridge|71|2.5|12|1.5|1 bowl:240|Laplapu
+oatsmilk|Oatmeal with milk|porridge overnight oats|100|4.2|14|2.8|1 bowl:250|Havregrynsgrøt
+oatsdry|Oats, dry||379|13|68|6.5|half cup:40;1 cup:80|
+cereal|Breakfast cereal|corn flakes|378|7|84|1.5|1 bowl:40;big bowl:60|
+muesli|Muesli or cereal with milk|granola bowl|130|4.5|21|3.2|1 bowl:240;big bowl:340|Muesli
+granola|Granola, dry||471|10|64|20|half cup:55|
+breadwhite|White bread|loaf toast tasty|265|9|49|3.2|1 slice:28;2 slices:56|Sandwich loaf~Milk toast~Barm cake~Blaa~Manchet~Cottage loaf~Stottie cake
+breadwhole|Whole-wheat bread|brown bread toast|247|13|41|3.4|1 slice:32;2 slices:64|Rye bread~Anadama bread~Veda bread~Broa
+pandesal|Bread roll|pandesal bun dinner roll|300|9|53|5.5|1 small roll:35;2 rolls:70;1 bun:60|Parker House roll~Bolillo~Pistolette~Challah~Zopf~Tsoureki~Paska~Kalach~Pan de muerto~Pogača~Popover~Bolo do caco~Kulich~Korovai
+butteredtoast|Toast with butter||315|8|43|12.5|1 slice:38;2 slices:76|Garlic bread~Kaya toast~Texas toast
+frenchtoast|French toast||230|8|25|11|1 slice:65;2 slices:130|French toast
+baguette|Baguette|french bread|270|9|55|1.8|1 piece:60;half:125|Fougasse
+bagel|Bagel||257|10|50|1.7|1 bagel:105|Bagel dog~Pizza bagel
+croissant|Croissant||406|8.2|46|21|1 croissant:57|Pain au chocolat~Kouign-amann~Bear claw~Gibassier~Kifli
+muffin|Muffin|blueberry chocolate|375|5|52|16|1 muffin:110;1 mini:28|Poppyseed muffin
+englishmuffin|English muffin||227|8.9|44|1.7|1 muffin:57|
+tortilla|Tortilla, flour|wrap|304|8|50|7.7|1 small:32;1 large:64|Pathiri
+pita|Pita bread|flatbread|275|9|56|1.2|1 pita:60|Khubz~Lahoh~Yufka~Piadina~Carasau~Pane carasau
+naan|Naan||300|9|50|7|1 piece:90|Bakarkhani~Kulcha~Khamiri roti
+roti|Chapati or roti||297|9.6|46|8|1 piece:40;2 pieces:80|Bhakri~Jolada rotti~Thalipeeth~Khakhra
+paratha|Paratha|roti prata canai|326|6.4|45|13|1 piece:80;2 pieces:160|Aloo paratha~Mughlai paratha~Puran poli~Roti jala~Cong you bing~Laobing~Murtabak
+cornbread|Cornbread||320|7|47|11.5|1 piece:60|Cornbread~Hushpuppy~Johnnycake~Hot water corn bread~Spoonbread
+injera|Injera|teff flatbread|165|5|34|0.9|1 piece:120|Injera~Fit-fit~Kitcha
+fufu|Fufu, ugali or pap|nshima eba swallow|120|1.5|28|0.3|1 ball:250|Fufu~Ugali~Nshima/Nsima~Eba~Pap~Kenkey~Amala~Banku~Akple~Tuwo shinkafa~Tuwo masara~Omo tuo~Garri~Funge~Asida~Bazin~Mămăligă~Polenta~Ragi mudde~Dhindo~Kačamak
+grits|Grits or polenta||72|1.7|14.5|0.8|1 cup:240|Grits~Shrimp and grits
+dosa|Dosa or idli|south indian breakfast|150|4|28|2.2|1 idli:40;3 idlis:120;1 dosa:100|Idli~Upma~Puttu~Idiyappam~Sanna~Ponganalu~Punugulu
+
+# Potatoes & sides
+potato|Potatoes, boiled||87|1.9|20|0.1|1 medium:150;1 cup:156|Salt potatoes
+bakedpotato|Baked potato||93|2.5|21|0.1|1 medium:173;1 large:300|Baked potato
+mash|Mashed potato||113|2|17|4.2|1 scoop:100;1 cup:210|Mashed potato~Champ~Colcannon~Stamppot~Stoemp~Aligot
+fries|French fries|chips|312|3.4|41|15|small:75;medium:115;large:155|Moules-frites~Potato wedges
+cheesefries|Loaded fries|cheese fries poutine|250|7|24|14|1 portion:300|Cheese fries~Carne asada fries~Potato skins~Poutine
+hashbrown|Hash browns|rosti home fries|265|3|30|15|1 patty:60;1 portion:150|Rösti~Home fries~Boxty~Potatoes O'Brien~Patatnik~Funeral potatoes~Latke
+gratin|Potato gratin|scalloped au gratin|150|4|13|9|1 portion:200|Gratin dauphinois~Tartiflette~Janssons frestelse~Truffade
+sweetpotato|Sweet potato|kamote|90|2|21|0.2|1 medium:130;1 cup:200|Candied sweet potato
+plantain|Fried plantain or banana|banana cue turon|240|1.3|40|9|3 slices:75;1 cup:150|Fried plantain~Alloco~Dodo ikire
+onionring|Onion rings||330|4.5|38|18|6 rings:90|Onion ring
+mozzsticks|Mozzarella sticks|fried cheese|320|14|24|19|3 sticks:90|Mozzarella sticks~Smažený sýr~Arancini~Kaassoufflé~Panelle~Fried green tomatoes
+
+# Meat & poultry
+chickenbreast|Chicken breast, grilled|skinless|165|31|0|3.6|1 small:120;1 large:175;100 g:100|White cut chicken~Dong'an chicken
+chickenthigh|Chicken thigh, cooked||209|26|0|11|1 thigh:85;2 thighs:170|Ayam bakar~Chicken Vesuvio
+roastchicken|Roast or grilled chicken with skin|lechon manok inasal rotisserie|239|27|0|14|1 quarter:150;1 leg:115|Tandoori chicken~Kai yang~Cornish game hen~Jujeh kabab~Musakhan~Soy sauce chicken~Beggar's Chicken
+friedchicken|Fried chicken|crispy chickenjoy|280|20|11|17|1 drumstick:75;1 thigh:140;2 pieces:215|Fried chicken~Crispy fried chicken~Ayam goreng~Hot chicken~Chicken Maryland~City chicken~Pecel Lele
+nuggets|Chicken nuggets or tenders|fingers strips|296|15|15|20|6 pieces:96;9 pieces:145;3 tenders:120|Chicken nugget~Chicken fingers~Popcorn chicken
+wings|Chicken wings, buffalo||290|24|3|20|6 wings:190;10 wings:310|Buffalo wing~Swiss wing
+schnitzel|Breaded cutlet|schnitzel katsu tonkatsu milanese|270|19|14|15.5|1 cutlet:150|Schnitzel~Tonkatsu~Kotlet schabowy~Escalope~Cordon bleu~Chicken fried steak~Parmigiana~Karađorđeva šnicla~Chicken Française~Pozharsky cutlet~Kushikatsu
+chickencurry|Chicken curry|curry|135|11|5|8|1 cup:240;1 bowl:350|Chicken curry~Rendang ayam~Ayam masak merah~Yassa~Maafe~Chicken karahi~Muamba chicken~Moambe~Doro wat~Xacuti~Galinha à africana~Chicken paprikash
+butterchicken|Butter chicken|tikka masala|150|11|5.5|9.5|1 cup:240|Butter chicken~Pasanda~Shahi paneer
+adobo|Adobo, chicken or pork|filipino|190|17|3|12|1 cup:200;2 pieces:180|Philippine adobo
+sweetsour|Sweet and sour pork or chicken|orange chicken sesame general tso|220|11|23|9.5|1 cup:220|Sweet and sour pork~Orange chicken~Sesame chicken
+stirchicken|Chicken stir-fry|kung pao|140|13|7|7|1 cup:200|Kung Pao chicken~Moo shu pork~Laziji~Chicken à la King~Dak-galbi~Chicken Divan
+turkey|Turkey breast||135|29|0|1.7|3 slices:85|
+duck|Duck, roast|peking|337|19|0|28|1 portion:140|Peking duck~Zhangcha duck~Confit
+steak|Beef steak|sirloin ribeye|250|26|0|16|1 small:150;1 large:225|Steak Diane~Churrasco~London broil~Delmonico steak~Steak de Burgo~Carne asada~Pepper steak~Finger steaks~Surf and turf~Tafelspitz~Bife a cavalo
+beefmince|Ground beef, cooked|minced beef|250|26|0|15.5|100 g:100;1 cup:135|
+picadillo|Ground beef with vegetables|giniling picadillo keema|150|11|7|8.5|1 cup:200|Picadillo~Qeema~Mince and tatties~Minchee~Sloppy joe
+cornedbeef|Corned beef, canned||213|20|0.5|14.5|half can:75;1 small can:150;1 can:260|
+beefstew|Beef stew|goulash bourguignon kaldereta mechado|115|9|7|5.5|1 cup:240;1 bowl:350|Goulash~Beef bourguignon~Kaldereta~Brunswick stew~Mulligan stew~Burgoo~Booyah~Carbonade flamande~Hachee~Ragout~Oxtail stew~Seswaa~Lapskaus~Pichelsteiner~Tajine~Fricasse~Kharcho~Dimlama~Hochzeitssuppe~Sauerbraten~Pot roast~Tochitură~New England boiled dinner~Nikujaga~Galbi-jjim~Rogan josh~Ropa vieja~Birria
+stroganoff|Beef stroganoff||160|9|9|10|1 cup:240|Beef Stroganoff~Sausage Stroganoff~Zürcher Geschnetzeltes
+bistek|Beef in soy sauce|bistek tagalog bulgogi yakiniku|175|17|5|9.5|1 cup:180|Bistek~Bulgogi~Yakiniku~Jingisukan~Swiss steak~Sukiyaki~Nuea phat phrik~Kuurdak
+rendang|Beef rendang||195|17|5|12.5|1 portion:150|Rendang~Gepuk~Massaman curry~Gulai~Phanaeng curry
+karekare|Kare-kare|oxtail peanut stew|160|11|6|10.5|1 bowl:300|Kare-kare
+roastbeef|Roast beef||200|28|0|9|3 slices:85|Roast beef~Bull roast~Bresaola
+shortribs|Ribs|bbq spare short baby back|290|22|5|20|3 ribs:140;half rack:300|Burnt ends~Finger ribs~Arrosticini
+meatball|Meatballs||230|14|8|16|4 meatballs:115|Meatball~Köttbullar~Frikadeller~Steamed meatball~Smyrna meatballs~Bakso~Albondigas~Beef ball~Kofta~Ćevapi~Mititei~Frikkadel~Pljeskavica~Wallenbergare
+meatloaf|Meatloaf||200|14|8|12.5|1 slice:120|Meatloaf~Meatcake~Salisbury steak~Scrapple~Goetta~Spam
+porkchop|Pork chop|grilled pork inihaw|231|26|0|14|1 chop:145|Vanillerostbraten~Poc Chuc~Chicken fried bacon
+porkbelly|Pork belly|liempo lechon kawali siu yuk crispy|420|16|1|39|1 portion:120|Siu yuk~Red braised pork belly~Kakuni~Bossam~Suckling pig~Samgyeopsal~Thịt kho tàu~Twice-cooked pork~Fläskesteg~Flæskesteg~Schweinshaxe~Jokbal~Babi panggang
+charsiu|BBQ pork|char siu tocino pulled pork|220|21|12|9.5|1 portion:120|Char siu~Carnitas~Cochinita pibil~Al pastor~Barbacoa~Bakkwa~Mixiote~Pringá
+bacon|Bacon, fried||541|37|1.4|42|2 slices:16;4 slices:32|Chocolate-covered bacon
+ham|Ham||145|21|1.5|5.5|2 slices:56|Prosciutto~Jamón~Jamón serrano~Jamón ibérico~Prosciutto di Norcia~Stuffed ham
+sausage|Sausage|bratwurst longganisa|300|13|4|26|1 link:75;2 links:150|Sausage~Bratwurst~Kielbasa~Breakfast sausage~Chorizo~Merguez~Andouille~Boerewors~Boudin~Loukaniko~Chinese sausage~Isterband~Medisterpølse~Falukorv~Longaniza~Botifarra~Chistorra~Sai ua~Naem~Frankfurter~Prinskorv~Debrecener~Cudighi~Black pudding~Pigs in a blanket
+salami|Salami or pepperoni|cold cuts|400|22|2|34|5 slices:30|Salami~Pepperoni~Mortadella~Bologna sausage~Fuet~Landjäger~Lebanon bologna~Skilandis~Ciauscolo
+hotdogplain|Hot dog sausage only|frankfurter|290|10|4|26|1 frank:50|
+lamb|Lamb, roast||260|25|0|17.5|1 portion:120|Méchoui~Fårikål~Lechazo~Mrouzia~Kleftiko
+muttoncurry|Lamb or mutton curry||150|12|5|9.5|1 cup:240|Mutton curry~Nihari~Shab Deg~Haleem
+kebab|Kebab, grilled skewers|shish yakitori satay souvlaki barbecue|215|21|4|13|1 skewer:60;3 skewers:180|Souvlaki~Shashlik~Satay~Yakitori~Shish taouk~Cherry kebab~Espetada~Sosatie~Pincho~Suya~Frigărui~Shami kebab~Alinazik kebab~Paneer tikka~Adana kebabı~Horumonyaki~Chislic
+liver|Liver, cooked||175|26|5|5|1 portion:100|Liver and onions~Calf's liver and bacon
+sisig|Sisig||290|17|4|23|1 cup:180|
+
+# Fish & seafood
+salmon|Salmon, cooked||206|22|0|12.5|1 fillet:125|Gravlax~Laks
+whitefish|White fish, baked or steamed|cod tilapia bangus|110|23|0|1.8|1 fillet:120|Lutefisk~Sambal stingray~Finnan haddie~Huachinango a la Veracruzana~Hinava
+tuna|Tuna, canned in water|tuna in brine|116|26|0|0.8|1 can:120;half can:60|
+tunaoil|Tuna, canned in oil||198|29|0|8.2|1 can:120|
+sardines|Sardines, canned|in tomato sauce|185|19|1.5|11|1 can:155;half can:78|
+friedfish|Fried fish|battered|230|16|15|11.5|1 fillet:140|Fried fish~Ikan goreng~Escabeche~Nanbanzuke
+fishchips|Fish and chips||220|9|22|11|1 portion:400|Fish and chips
+shrimp|Shrimp or prawns|gambas|99|24|0.2|0.3|6 large:85;1 cup:145|White boiled shrimp~Garlic butter shrimp~Scampi~Shrimp DeJonghe
+friedshrimp|Fried shrimp or tempura||240|12|21|12|5 pieces:100|Fried shrimp~Tempura~Prawn ball
+calamari|Squid or calamari, fried||200|16|10|10|1 portion:120|Squid
+grilledsquid|Squid or octopus, grilled||120|21|3|2.3|1 portion:120|Octopus~San-nakji
+crab|Crab||90|18.5|0.5|1.2|1 cup:135|Chilli crab~Black pepper crab~Deviled crab~Crab Louie
+crabcake|Crab or fish cake||215|13|12|12.5|1 cake:85|Crab cake~Clam cake~Otak-otak~Fish slice~Quenelle~Fish ball
+mussels|Mussels or clams||110|16|5|2.6|1 bowl:150|Steamed clams~Clams casino~Oysters Rockefeller
+ceviche|Ceviche|kinilaw|95|14|5|2|1 cup:200|Ceviche~Aguachile
+fishcurry|Fish or seafood stew|bouillabaisse|95|10|5|4|1 bowl:300|Fish head curry~Bouillabaisse~Caldeirada~Machher Jhol~Étouffée~Shrimp Creole~Asam pedas~Fisherman's soup~Mas riha~Maeun-tang~Amok trey~Lobster stew~Cioppino~Buridda
+
+# Beans, tofu & vegetarian
+blackbeans|Beans, cooked|black kidney pinto|130|8.7|23|0.5|half cup:86;1 cup:172|Frijoles charros~Pork and beans~Cowboy beans~Pasulj~Caparrones~Tavče gravče~Feijão de óleo de palma
+bakedbeans|Baked beans||94|5|18|0.5|half can:200;half cup:127|Boston baked beans
+lentils|Lentils, cooked||116|9|20|0.4|1 cup:198|
+dal|Dal or lentil curry|dahl monggo|105|6|14|3|1 cup:220|Dal makhani~Sambar~Khichdi~Misir wot~Shiro~Khichu
+chickpeas|Chickpeas|garbanzo hummus beans|164|8.9|27|2.6|half cup:82;1 cup:164|
+chana|Chickpea curry|chana masala rajma|130|6|17|4.5|1 cup:230|Chana masala~Rajma~Ghugni~Chole bhature~Misal~Lablabi
+hummus|Hummus||230|7.5|15|16|2 tbsp:30;half cup:120|Hummus~Baba ghanoush~Ful medames~Skordalia~Tarama
+falafel|Falafel||333|13|32|18|1 piece:17;4 pieces:70|Falafel~Acarajé
+tofu|Tofu, firm||120|13|3|7|half block:170;1 cup cubes:250|Agedashi dōfu~Tahu goreng~Tofu skin roll~Burmese tofu~Stinky tofu
+mapotofu|Mapo tofu or tofu stew||120|8|5|8|1 cup:230|Mapo doufu~Sundubu-jjigae
+tempeh|Tempeh||192|20|8|11|1 portion:85|
+edamame|Edamame||121|12|9|5|1 cup:155|
+paneercurry|Paneer curry|palak saag|170|8|7|12.5|1 cup:230|Palak paneer~Sarson da saag~Kadhi
+vegcurry|Vegetable curry|korma aloo gobi|105|2.5|12|5.5|1 cup:230|Aloo gobi~Dum Aloo~Sayur lodeh~Chadachadi~Avial~Khatkhate
+greencurry|Thai curry with coconut|green red|130|8|5|9|1 bowl:300|Green curry~Red curry~Kaeng pa~Kaeng som~Phat phrik khing~Japanese curry
+ghormeh|Herb and meat stew|persian|130|9|7|7.5|1 cup:240|Ghormeh sabzi~Gheimeh~Fesenjān~Mulukhiyah~Efo riro~Ndolé
+pakora|Pakora or fritters|bhaji okoy ukoy|290|7|28|17|3 pieces:90|Pakora~Bhaji~Bakwan~Korokke~Croquette
+samosa|Samosa||290|5|32|16|1 piece:60;2 pieces:120|Samosa~Kachori~Sambusak~Chuchvara
+springroll|Spring roll, fried|lumpia shanghai|260|9|24|14|1 roll:35;3 small:60;5 small:100|Chả giò~Popiah
+freshroll|Fresh spring roll|summer roll|120|6|19|2|1 roll:75|Gỏi cuốn~Bánh cuốn
+
+# Pasta & noodles
+pasta|Pasta, cooked, plain|spaghetti macaroni|158|5.8|31|0.9|1 cup:140;1 big bowl:250|Garganelli~Malloreddus~Pasta
+bolognese|Spaghetti with meat sauce|bolognese filipino|145|7|18|4.8|1 plate:350;1 cup:220|Spaghetti~American chop suey~Johnny Marzetti~American goulash~Dirty macaroni~Pastitsio
+pastatomato|Pasta with tomato sauce|marinara|120|4|21|2.2|1 plate:350|Carne pizzaiola
+carbonara|Carbonara or creamy pasta|alfredo|200|8|20|9.5|1 plate:350|Carbonara~Tetrazzini~Chicken riggies
+pestopasta|Pasta with oil, garlic or pesto|aglio e olio|215|6|27|9.5|1 plate:300|Spaghetti aglio e olio~Spaghetti alle vongole
+maccheese|Macaroni and cheese|mac|165|7|18|7.5|1 cup:200;1 plate:350|Macaroni and cheese~Käsespätzle
+lasagna|Lasagne|baked macaroni|140|8|12|6.5|1 piece:300|Lasagne~Moussaka~Sartù~Baked ziti~Toasted ravioli~Pastel azteca
+ravioli|Ravioli or gnocchi|filled pasta|170|7|23|5.5|1 plate:280|Pansotti~Schupfnudel~Kopytka~Spätzle~Manti~Halušky~Strapačky~Bryndzové halušky~Maultasche
+tunacasserole|Casserole|tuna hotdish|150|8|13|7|1 cup:230|Tuna casserole~Hotdish~Green chile casserole~Flying Jacob~Moin moin
+friednoodles|Stir-fried noodles|pancit canton chow mein lo mein yakisoba|165|6|23|5.5|1 plate:300;1 cup:160|Chow mein~Lo mein~Yakisoba~Shanghai fried noodles~Yaki udon~Mie goreng~Chinese noodles~Hot dry noodles~Beef chow fun~Shahe fen~Yi mein~Mi krop~Phat si-io~Rat na~Drunken noodles~Kottu~Pancit
+ricenoodles|Stir-fried rice noodles|pancit bihon char kway teow singapore|160|5.5|23|5|1 plate:300;1 cup:160|Char kway teow~Mee siam~Silver needle noodles~Laksa~Misua
+padthai|Pad Thai||175|7|23|6.2|1 plate:320|Pad thai
+japchae|Japchae|glass noodles|140|3.5|22|4.5|1 cup:180|Japchae~Ants climbing a tree
+instantnoodles|Instant noodles, with soup|cup noodles ramyeon|75|1.7|10|3.1|1 pack prepared:500|Budae jjigae
+instantdry|Instant noodles, dry-style|pancit canton lucky me indomie|440|9|60|18|1 pack dry:60;2 packs dry:120|
+ramen|Ramen|tonkotsu|95|5|11|3.4|1 bowl:550|Ramen~Champon~Okinawa soba~Lamian~Tsukemen~Yaka mein
+pho|Noodle soup with meat|pho mami la paz batchoy beef|70|4.8|9|1.5|1 bowl:550|Pho~Beef noodle soup~Boat noodles~Bún bò Huế~Wonton noodles~Mixian~Crossing-the-bridge noodles~Bún riêu~Bánh canh~Thukpa~Kal-guksu~Janchi-guksu~Udon~Chicken noodle soup~Mee pok~Banmian~Soto mie~Khao soi~Bún ốc~Biangbiang noodles~Ohn no khao swè~Nam ngiao~Zhajiangmian~Hōtō
+coldnoodles|Cold noodles|naengmyeon soba|110|4|21|1.2|1 bowl:400|Naengmyeon~Mak-guksu~Hiyashi chūka~Liangpi~Liangfen~Dandan noodles
+
+# Soups
+soupclear|Clear soup or broth||25|2|2|1|1 bowl:300|Consommé~Dashi~Suimono~Guk~Miyeok-guk~Laswa
+soupveg|Vegetable soup||45|1.7|7|1.2|1 bowl:300|Minestrone~Minestra di ceci~Borscht~Shchi~Cabbage soup~Ribollita~Acquacotta~Garbure~Soup alla Canavese~Ollada~Potée~Fasolada~Cawl~Zuppa toscana
+soupcream|Creamy soup or chowder|cream of mushroom chicken|90|3|8|5.2|1 bowl:300|Chowder~Clam chowder~Corn chowder~Bisque~She-crab soup~Vichyssoise~Cullen skink~Leek soup~Sweet potato soup
+soupchicken|Chicken soup|tinola|55|5|4|2|1 bowl:350|Caldo de pollo~Avgolemono~Soto ayam~Soto~Samgye-tang~Tom kha kai~Magiritsa~Macaroni soup~Caldo tlalpeño
+souplentil|Lentil, bean or pea soup||75|4.5|11|1.5|1 bowl:300|Pea soup~Harira~Ezogelin soup~Maccu~Scotch broth~Senate bean soup~Bob chorba~Fabada asturiana~Cassoulet~Feijoada~Jókai bean soup
+souptomato|Tomato soup|gazpacho|45|1|7.5|1.3|1 bowl:300|Gazpacho~Salmorejo~Pappa al pomodoro~Solyanka~Rassolnik
+sinigang|Sinigang or sour soup|tom yum|55|5|4|2|1 bowl:350|Sinigang~Tom yum~Kaeng tai pla~Hot and sour soup~Sayur asem
+nilaga|Boiled beef soup|bulalo nilaga pozole|65|6|3.5|3|1 bowl:400|Bulalo~Galbi-tang~Seolleongtang~Pozole~Menudo~Oxtail soup~Caldo de res~Haejang-guk~Bak kut teh~Gamja-tang~Cocido madrileño~Sancocho~Tripe soup
+miso|Miso soup||35|2.3|4|1.2|1 bowl:220|Miso soup
+hotpot|Hot pot|shabu suki sinigang|80|7|4|4|1 bowl:400|Hot pot~Shabu-shabu~Thai suki~Oden~Jeongol~Steamboat~Motsunabe~Sinseollo~Mu kratha~Chim chum~Instant-boiled mutton~Malatang
+eggdrop|Egg drop or corn soup||50|2.5|7|1.5|1 bowl:300|Egg drop soup~Corn crab soup~Tomato and egg soup
+onionsoup|French onion soup||65|3|6|3|1 bowl:350|French onion soup
+kimchistew|Kimchi or soybean stew|jjigae|60|4.5|3.5|3|1 bowl:400|Kimchi-jjigae~Doenjang-jjigae~Jjigae~Cheonggukjang
+gumbo|Gumbo||80|6|6|3.5|1 bowl:300|Gumbo
+egusi|West African soup|egusi ogbono pepper|130|8|5|9|1 bowl:250|Ogbono soup~Banga~Draw soup~Peppersoup~Peanut soup~Miyan kuka
+
+# Dumplings & dim sum
+dumpling|Dumplings, steamed|jiaozi siomai siu mai gyoza|200|9|23|8|1 piece:20;6 pieces:120;10 pieces:200|Dumpling~Jiaozi~Shumai~Wonton~Har gow~Xiaolongbao~Khinkali~Mandu~Dim sum~Fun guo~Taro dumpling~Kalduny~Chao hong guo
+gyoza|Dumplings, fried|potsticker gyoza empanadita|250|9|26|12|1 piece:22;6 pieces:130|Potsticker~Crab rangoon
+pierogi|Pierogi||190|6|30|5|4 pieces:150|Pierogi~Pirozhki~Pirog
+siopao|Steamed bun|siopao bao baozi|230|8|36|6|1 bun:100|Baozi~Cha siu bao~Nikuman~Bánh bao~Hoppang~Mantou~Wotou
+takoyaki|Takoyaki or okonomiyaki||175|7|20|7.5|6 balls:150;1 pancake:250|Takoyaki~Okonomiyaki~Pajeon~Bánh xèo~Kimchi-buchimgae~Oyster omelette~Jeon
+
+# Pizza, burgers & fast food
+pizza|Pizza, cheese||266|11|33|10|1 slice:107;2 slices:214;half medium:320|Neapolitan pizza~New York-style pizza~New Haven-style pizza~St. Louis-style pizza~California-style pizza~Quad City-style pizza~Detroit-style pizza~Sardenara~Flammekueche~Coca~Manakish~Schiacciata~Pissaladière~Lahmacun
+pizzameat|Pizza with meat|pepperoni hawaiian|285|12|31|12.5|1 slice:115;2 slices:230;half medium:350|Chicago-style pizza~Stromboli~Pepperoni roll~Calzone
+hamburger|Hamburger||254|13|24|12|1 burger:110;1 large:200|Hamburger~Patty melt~Patty~Buffalo burger~Hamdog~Chili burger~Tavern sandwich~Hot Brown
+cheeseburger|Cheeseburger||263|14|22|13.5|1 burger:120;1 double:170;1 large:220|Cheeseburger~Jucy Lucy~Ciabatta Bacon Cheeseburger~Luther Burger~Horseshoe sandwich~Slinger
+chickenburger|Chicken sandwich or burger||250|13|25|11|1 burger:180|Chicken sandwich~Double Down~Pork tenderloin sandwich
+veggieburger|Veggie burger||200|8|25|7.5|1 burger:190|Veggie burger
+hotdog|Hot dog in a bun||265|10|21|15.5|1 hot dog:100|Hot dog~Chili dog~Chicago-style hot dog~Coney Island hot dog~Michigan hot dog~Sonoran hot dog~Seattle-style hot dog~Texas Tommy~Dodger Dog~Cheese dog~Half-smoke~Italian hot dog~Maxwell Street Polish~Hot wiener~Mitraillette
+corndog|Corn dog||265|8|26|14|1 corn dog:120|Corn dog
+taco|Tacos||215|11|18|11.5|1 taco:90;3 tacos:270|Taco~Tostada~Gringas~Gordita~Sope~Chalupa~Memela~Tlacoyo~Huarache~Salbute~Panucho~Tlayuda
+burrito|Burrito||190|8.5|24|7|1 burrito:300|Burrito~Mission burrito~Breakfast burrito~Chimichanga~Wrap
+burritobowl|Burrito bowl||145|9|16|5|1 bowl:450|Haystack
+quesadilla|Quesadilla||290|13|25|15.5|1 quesadilla:180|Quesadilla~Sincronizada~Arizona cheese crisp~Baleada
+nachos|Nachos with toppings||270|8|26|15|1 plate:250|Nachos~Totopo~Chilaquiles~Chips and dip
+enchilada|Enchiladas||160|8|14|8|2 enchiladas:300|Enchilada~Entomatada~Taquito~Flauta~Huevos motuleños~Huevos divorciados
+fajita|Fajitas||150|12|12|6|2 fajitas:280|Fajita
+tamale|Tamale||190|7|20|9.5|1 tamale:140|Tamale~Corunda~Humita~Zacahuil
+empanada|Empanada or meat pie||290|9|29|15.5|1 piece:130;1 small:60|Empanada~Natchitoches meat pie~Bridie~Runza~Karelian pasty~Pasty~Scotch pie~Kibinai~Qutab~Briouat~Erbazzone
+shawarma|Shawarma or gyro wrap|doner kebab|210|13|18|9.5|1 wrap:280|Shawarma~Gyro~Tantuni~Doner kebab~Meeshay
+chili|Chili con carne||120|8|10|5.5|1 bowl:300|Chili con carne~Cincinnati chili
+potpie|Pot pie||220|7|20|12.5|1 pie:300|Pot pie~Shepherd's pie~Cottage pie~Rabbit pie~Coulibiac
+quiche|Quiche||270|10|15|19|1 slice:150|Quiche~Spanakopita~Tiropita~Börek~Banitsa~Torta Pasqualina~Zelnik~Khachapuri~Kolokythopita
+bibingkamalabon|Congee topping or fried dough|youtiao|385|7|45|20|1 stick:60|Youtiao~Fried dough~Frybread~Lángos~Vetkoek
+
+# Sandwiches
+sandwichham|Ham and cheese sandwich|sandwich|240|13|26|9.5|1 sandwich:150|Ham and cheese sandwich~Sandwich~Melt sandwich~Monte Cristo sandwich~Muffuletta~Dagwood sandwich~Breakfast sandwich~Cuban sandwich~Torta~Bologna sandwich
+sandwichcheese|Grilled cheese sandwich||310|12|29|16.5|1 sandwich:120|Cheese sandwich~Cheese dream~Pan con queso
+sandwichtuna|Tuna sandwich||220|12|24|8.5|1 sandwich:170|Tuna fish sandwich~Pan bagnat
+sandwichegg|Egg sandwich||230|10|24|10.5|1 sandwich:150|Denver sandwich~St. Paul sandwich~Gyeran-ppang
+sandwichsub|Submarine sandwich|subway hoagie banh mi|205|10|25|7|6 inch:230;12 inch:460|Submarine sandwich~Po' boy~Italian beef~French dip~Sausage sandwich~Steak sandwich~Cheesesteak~Reuben sandwich~Pastrami on rye~Roast beef sandwich~Beef on weck~Spiedie~Lobster roll~Cemita~Bánh mì~Mollete
+sandwichclub|Club sandwich or BLT||240|12|20|12.5|1 sandwich:250|Club sandwich~BLT~Gerber sandwich
+pbj|Peanut butter and jelly sandwich|jam|350|11|45|14.5|1 sandwich:100|Peanut butter and jelly sandwich~Fluffernutter~Sealed crustless sandwich
+bruschetta|Open sandwich or bruschetta|avocado toast|190|6|21|9|1 slice:90;2 slices:180|Smørrebrød~Pa amb tomàquet~Dakos~Bruschetta
+
+# Snacks & nuts
+peanutbutter|Peanut butter||588|25|20|50|1 tbsp:16;2 tbsp:32|
+almonds|Almonds||579|21|22|50|1 handful:28|Candied almonds
+peanuts|Peanuts||567|26|16|49|1 handful:28|Bombay mix~Chikki
+cashews|Cashews||553|18|30|44|1 handful:28|
+mixednuts|Mixed nuts||607|20|21|54|1 handful:28|
+seeds|Seeds|chia sunflower pumpkin|560|20|22|47|1 tbsp:10;1 handful:28|
+crisps|Potato chips|crisps|536|7|53|35|1 small bag:28;1 bag:60|Chocolate-covered potato chips
+tortillachips|Tortilla chips|doritos|490|7|62|24|1 handful:28;1 bag:60|
+popcorn|Popcorn|movie buttered|450|9|58|21|1 small bowl:16;1 medium tub:80|
+crackers|Crackers|skyflakes|460|9|66|18|5 crackers:16;1 pack:25|
+ricecake|Rice cake||387|8|82|2.8|1 cake:9;2 cakes:18|
+pretzel|Pretzels||380|10|80|2.6|1 handful:30|
+proteinbar|Protein bar||360|33|38|11|1 bar:60|Protein bar
+granolabar|Granola or cereal bar||440|7|66|17|1 bar:35|Dessert bar
+wheyprotein|Protein powder|whey shake|390|78|8|5|1 scoop:30;2 scoops:60|
+jerky|Beef jerky||410|33|11|26|1 small bag:28|Kilishi~Biltong
+guac|Guacamole||155|2|8.5|14|2 tbsp:30;half cup:115|
+chicharon|Pork rinds|chicharon|544|61|0|31|1 handful:20;1 bag:50|Ciccioli
+kwek|Street food skewers|fishball kikiam kwek-kwek isaw|230|9|22|12|1 stick:50;3 sticks:150|
+
+# Sweets & desserts
+chocolate|Chocolate, milk||535|7.6|59|30|1 small bar:45;3 squares:20|Fudge
+chocolatedark|Chocolate, dark||598|7.8|46|43|3 squares:30|
+candy|Candy or sweets|gummy|380|3|90|0.5|1 handful:40|Jelly bean~Salt water taffy~Caramel~Polkagris~Salty liquorice
+cookie|Cookie|biscuit chocolate chip|480|5|65|22|1 cookie:16;1 large:50;3 cookies:48|Chocolate chip cookie~Snickerdoodle~Peanut butter cookie~Butter cookie~Corn cookie~Black and white cookie~Speculaas~Russian tea cake~Marie biscuit~Almond biscuit~Ammonia cookie~Ma'amoul~Stroopwafel~Ghoriba~Fortune cookie~Rusk~Whoopie pie
+brownie|Brownie||440|5|56|23|1 piece:60|Chocolate brownie~Blondie~Kladdkaka~Scotcheroos~Rice Krispies Treats
+cake|Cake with frosting|birthday chocolate|390|4|55|18|1 slice:100|Chantilly cake~Devil's food cake~German chocolate cake~Red velvet cake~Black Forest gateau~Sachertorte~Dobos torte~Boston cream pie~Lane cake~Princess cake~Stack cake~Ice cream cake~Coconut cake~Hummingbird cake~Lady Baltimore cake~Gooey butter cake~Petit gâteau~Dirt cake~Doberge cake~Tompouce~Opera cake~St. Honoré cake
+spongecake|Sponge or pound cake|mamon loaf|360|5.5|54|13.5|1 slice:60|Pound cake~Bundt cake~Angel food cake~Castella~Swiss roll~Gugelhupf~Panettone~Babka~Apple cake~Honey cake~Rum baba~Hot milk cake~Shortcake~Trifle~Tres leches cake~Yule log~Arctic roll~Snack cake~Bath bun~Tipsy cake~Stollen~Barmbrack~Madeleine
+cupcake|Cupcake||380|4|56|16|1 cupcake:70|Cupcake
+cheesecake|Cheesecake||321|5.5|25|22.5|1 slice:125|Cheesecake~Ostkaka~Túró Rudi
+donut|Doughnut|donut|420|5|50|22|1 doughnut:60|Doughnut~Berliner~Pączki~Cronut~Boston cream doughnut~Beignet~Krofne~Oliebol~Maple bacon donut~Lokma~Zeppole~Sfenj~Bambalouni~Puff Puff~Fritule~Shakoy
+churro|Churros||400|4.5|46|22|1 churro:40;3 churros:120|Churro~Funnel cake~Angel wings~Bugnes
+cinnamonroll|Cinnamon roll or sweet bun|ensaymada spanish bread|360|6|52|14|1 roll:90|Cinnamon roll~Semla~Iced bun~Chelsea bun~Saffron bun~Melonpan~Anpan~Pan dulce~Curry bread~King cake~Rosca de reyes~Kringle
+pancake|Pancakes||227|6.4|28|10|1 pancake:40;3 pancakes:120|Pancake~Poffertjes~Pannenkoek~Syrniki~Blini~Hotteok~Imagawayaki~Dorayaki~Jianbing
+pancakesyrup|Pancakes with syrup and butter||260|5|42|8.5|3 pancakes:200|Fläskpannkaka
+waffle|Waffle||291|7.9|33|14|1 waffle:75|Waffle~Chicken and waffles~Taiyaki~Bungeo-ppang~Krumkake~Egg waffle
+crepe|Crêpe|filled|220|7|27|9.5|1 crepe:120|Crêpe~Palatschinke~Patatas bravas
+pie|Fruit pie or cobbler|apple cherry blueberry|250|2.4|35|11.5|1 slice:130|Apple pie~Cherry pie~Blueberry pie~Blackberry pie~Rhubarb pie~Grape pie~Mince pie~Cobbler~Apple crisp~Fried pie~Apple strudel~Strudel~Tarte Tatin~Tart~Brown Betty~Vlaai~Clafoutis~Zwetschgenkuchen~Pie à la Mode~Apple dumpling
+piecream|Cream, nut or custard pie|pecan pumpkin key lime egg|320|5|38|17|1 slice:125|Pumpkin pie~Pecan pie~Key lime pie~Chess pie~Cream pie~Banoffee pie~Chiffon pie~Buttermilk pie~Shoofly pie~Sweet potato pie~Treacle tart~Bakewell tart~Mississippi mud pie~Derby pie~Black bottom pie~Lemon ice box pie~Icebox cake~Bean pie~Gypsy tart~Pastel de nata
+eclair|Cream puff or éclair||280|6|26|17|1 piece:70|Éclair~Profiterole~Croquembouche~Mille-feuille~Sfogliatella~Cannoli
+macaron|Macarons||430|7|58|19|1 macaron:18;3 macarons:54|Macaron~Meringue~Calisson
+baklava|Baklava||430|6|42|27|1 piece:50|Baklava~Azerbaijani pakhlava~Galaktoboureko~Kanafeh~Bougatsa~Basbousa~Qatayef~Karydopita~Şekerpare
+icecream|Ice cream||207|3.5|24|11|1 scoop:66;2 scoops:132|Sundae~Fried ice cream~Kulfi~Sorbetes~Café liégeois~Knickerbocker glory
+bananasplit|Banana split||190|3|28|8|1 dish:350|Banana split~Bananas Foster~Cherries jubilee
+froyo|Frozen yogurt or sorbet||130|3|24|2.5|1 cup:140|Frozen yogurt
+haloh|Halo-halo or shaved ice||110|2|22|1.8|1 glass:350|Halo-halo~Shaved ice~Kakigōri~Shave ice~Ais kacang~Falooda~Bingsu
+pudding|Pudding or custard||130|3|21|3.8|half cup:120|Chocolate pudding~Tapioca pudding~Banana pudding~Rice pudding~Panna cotta~Mango pudding~Bavarian cream~Kheer~Muhallebi~Pistachio pudding~Risalamande~Eton mess~Floating island~Annin tofu~Rabri~Basundi~Soufflé
+flan|Leche flan|creme caramel brulee|240|6|32|9.5|1 slice:100|Flan~Crème brûlée~Crème caramel~Khanom mo kaeng
+breadpudding|Bread pudding||210|6|32|7|1 piece:130|Capirotada~Shahi tukda~Cabinet pudding~Cottage Pudding~Malva pudding~Double ka meetha
+jello|Jelly or gelatin|jello gulaman|62|1.2|14|0|1 cup:240|Jello salad~Grass jelly~Guilinggao~Fruit jelly
+mochi|Mochi or rice cake|kakanin puto kutsinta|230|3.5|50|1.8|1 piece:45;3 pieces:135|Mochi~Dango~Tteok~Nian gao~Kutsinta~Puto~Palitaw~Sapin-sapin~Kuih~Jian dui~Chapssal-tteok~Kalamay~Daifuku~Tangyuan~Uirō~Khanom chan~Seri Muka~Pitha~Bánh bèo
+bibingka|Bibingka|rice cake coconut|260|5|40|9|1 piece:120|Bibingka~Bebinca
+indiansweet|Indian sweet|gulab jamun barfi ladoo|340|6|50|13|1 piece:45;2 pieces:90|Gulab jamun~Rasgulla~Jalebi~Barfi~Kaju katli~Mysore pak~Ras malai~Laddu~Soan papdi~Kalakand~Sandesh~Halva~Imarti~Malpua~Chhena poda~Gujia~Modak~Pantua~Chomchom~Balushahi
+honey|Honey or syrup|maple|304|0.3|82|0|1 tsp:7;1 tbsp:21|
+sugar|Sugar||387|0|100|0|1 tsp:4;1 tbsp:12|
+jam|Jam||250|0.4|65|0.1|1 tbsp:20|
+nutella|Chocolate hazelnut spread|nutella|539|6.3|57|31|1 tbsp:19;2 tbsp:37|
+
+# Sauces & oils
+oil|Oil|olive canola vegetable|884|0|0|100|1 tsp:4.5;1 tbsp:14|
+mayo|Mayonnaise|kewpie|680|1|1|75|1 tsp:5;1 tbsp:14|
+ketchup|Ketchup||101|1|27|0.1|1 tbsp:17|
+soysauce|Soy sauce||53|8|5|0.6|1 tbsp:16|
+dressing|Salad dressing, creamy|ranch caesar|430|1.3|6|45|1 tbsp:15;2 tbsp:30|
+vinaigrette|Vinaigrette||290|0.4|8|28|1 tbsp:15;2 tbsp:30|
+bbqsauce|BBQ or sweet chili sauce||172|0.8|41|0.6|1 tbsp:18|
+gravy|Gravy||55|1|6|3|quarter cup:60|Sausage gravy
+bisgravy|Biscuits and gravy||240|6|24|13|1 plate:250|Biscuits and gravy~Beaten biscuit
+
+# Drinks
+water|Water, tea or black coffee||1|0.1|0|0|1 cup:240|
+coffeemilk|Coffee with milk|white coffee|20|1.1|1.8|1|1 cup:240|
+latte|Latte or cappuccino||45|2.8|4.2|1.9|1 small:240;1 large:480|
+latteflav|Flavoured latte or 3-in-1 coffee|mocha caramel|75|2|12|2.3|1 small:240;1 large:480|
+icedcoffee|Blended coffee drink|frappe frappuccino|110|1.8|17|4|1 medium:470|
+milktea|Milk tea with pearls|bubble boba|75|0.8|14|1.8|1 medium:500;1 large:700|
+softdrink|Soft drink|soda cola coke|42|0|10.6|0|1 can:330;1 bottle:500|
+dietsoda|Diet soft drink|zero|0.4|0|0.1|0|1 can:330|
+juice|Fruit juice|orange apple|46|0.5|11|0.1|1 glass:250|
+smoothie|Fruit smoothie||60|1.2|13|0.5|1 glass:350|
+shake|Milkshake||120|3.5|18|4|1 medium:400|
+hotchoc|Hot chocolate|cocoa milo|77|3.5|11|2.4|1 mug:240|
+sportsdrink|Sports drink|gatorade|26|0|6.5|0|1 bottle:500|
+energydrink|Energy drink|red bull|45|0.4|11|0|1 can:250|
+coconutwater|Coconut water|buko|19|0.7|3.7|0.2|1 glass:240|
+beer|Beer||43|0.5|3.6|0|1 bottle:330;1 pint:500|
+wine|Wine||83|0.1|2.7|0|1 glass:150|
+spirit|Spirits|rum vodka whisky gin|231|0|0|0|1 shot:44|
+cocktail|Cocktail|margarita|140|0.1|14|0|1 glass:200|

@@ -1,0 +1,15 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Pose check</title>
+<style>body{margin:0;font:11px -apple-system,sans-serif;background:#f1f2f6}#g{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;padding:3px}canvas{width:100%;aspect-ratio:1.45;display:block;background:#fff}div.b{outline:2px solid #2340e6}</style></head>
+<body><div id="g"></div><script type="module">
+import { EXERCISES } from '../docs/js/exercises.js';
+import { draw, interp, LIGHT } from '../docs/js/rig.js';
+const only = location.hash.slice(1).split(',').filter(Boolean), g = document.getElementById('g');
+for (const ex of EXERCISES) {
+  if (only.length && !only.includes(ex.id)) continue;
+  const n = ex.seg.length, shots = [[ex.keys[ex.seg[n - 1].to], 'start']];
+  ex.seg.forEach((s, j) => { const A = ex.keys[ex.seg[(j - 1 + n) % n].to], B = ex.keys[s.to]; if (A !== B) { shots.push([interp(A, B, .5, ex, s.hop), 'mid ' + (s.cue || j)]); shots.push([B, 'end ' + (s.cue || j)]); } });
+  shots.slice(0, 4).forEach(([P, lab]) => { const w = document.createElement('div'), c = document.createElement('canvas'); w.textContent = ex.id + ' · ' + lab; w.append(c); g.append(w); draw(c, ex, P, LIGHT); });
+  for (let i = shots.length; i < 4; i++) g.append(document.createElement('div'));
+}
+document.title = 'ready';
+</script></body></html>

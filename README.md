@@ -1,0 +1,62 @@
+# MyWorkout
+
+A workout plan and food diary I made for me and my friends. It's a hobby project, not a product, and it's free.
+
+I used AI extensively to write the code. I say that so you know how it was made, and so you double-check anything here before relying on it.
+
+App: https://siah2x.github.io/myworkout/
+
+## Installing it
+
+There's no App Store version. It's a web app that you add to your Home Screen.
+
+On an iPhone or iPad:
+
+1. Open the link above in Safari.
+2. Tap Share, then Add to Home Screen. If you don't see Share, tap ··· first.
+3. Leave "Open as Web App" on and tap Add.
+4. Open MyWorkout from the Home Screen and set it up there, not in Safari. The two keep separate logs.
+
+On a Mac, use File > Add to Dock in Safari. On Android, use Install app in the Chrome menu.
+
+After the first load it works without internet, apart from barcode lookups and online product search.
+
+## What it does
+
+- Makes a weekly plan from your goal, level, days, time, equipment and anything you need to avoid
+- Guides you through 57 animated exercises with voice, rep counting and rest timers
+- Gets harder or easier depending on how each workout felt
+- Logs food by photo, barcode, search or typing
+- Tracks weight and calories, and gives short tips based on fixed rules
+
+Food photos are recognised on your phone, and the app only suggests a dish name. You confirm the food and the portion, and the calories come from a table. It's often wrong on mixed plates. Don't use it to check for allergens.
+
+All calorie numbers are estimates, and none of this is medical advice.
+
+## Your data
+
+There's no account and no server. Your log and photos stay on your device, so save a backup now and then in Settings. Deleting the app deletes the log.
+
+I can't see anyone's log unless they send it to me. Settings > Send my log makes a file with the last 90 days of whatever you switch on, and you choose how to send it. Photos, age, height and sex are never in it.
+
+To read logs people have sent you, open https://siah2x.github.io/myworkout/#friends or go to Settings > Friends' logs.
+
+Barcode numbers and product searches go to Open Food Facts when you use them.
+
+## Working on it
+
+`docs/` is the app: plain JavaScript, no build step and no dependencies. `tools/` has the scripts.
+
+```
+node tools/serve.mjs 8799      preview at http://localhost:8799/docs/
+node tools/build-foods.mjs     rebuild the food table from tools/foods.txt
+node tools/test-planner.mjs    check generated plans
+node tools/test-food.mjs       check barcodes and food search
+node tools/release.mjs         run before every push, or phones keep the old version
+```
+
+## Credits
+
+- Food recognition: Google AIY food classifier V1, Apache 2.0, converted to a smaller format (`docs/model/LICENSE.txt`)
+- Packaged products: [Open Food Facts](https://world.openfoodfacts.org), Open Database Licence
+- Typeface: Barlow Condensed, SIL Open Font Licence (`docs/fonts/OFL.txt`)
