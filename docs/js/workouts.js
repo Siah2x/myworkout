@@ -1,22 +1,27 @@
 // Today and Workouts tabs, previews, exercise library and plan builder.
 import { S, save, planned, planDone, levelOn, usual, setLevel, workout, allWorkouts, guided, doneDays, streak, onDay, dayBurn, dayTotal, weekStats, weekGoal, kgOn, units, newPlan, newExtras, suggested } from './store.js';
 import { EX, EXERCISES } from './exercises.js';
-import { minutesOf, planSteps, stepSecs, targetText, tempoOf, paceOf, phaseOf, alternatives, GOALS, LEVELS, FOCUS, LIMITS } from './planner.js';
+import { minutesOf, planSteps, stepSecs, targetText, tempoOf, paceOf, phaseOf, alternatives, GOALS, LEVELS, FOCUS, LIMITS, EQUIP, GROUPS, GUIDES, guideOf, guidePrefs, needs } from './planner.js';
 import { cycle } from './rig.js';
+import { words, stem, score } from './search.js';
 import { dayStr, addDays, monday, weekday, fmtDay, dayName, relDay, hhmm } from './dates.js';
 import { entryText, timeText } from './moves.js';
 import { coachNotes, dismiss, nameOf } from './coach.js';
 import { screens, go, refresh, replace, bar, tab } from './nav.js';
-import { $, html, icon, fig, glass, sheet, toast, int, plural } from './ui.js';
+import { $, html, icon, fig, glass, sheet, toast, int, plural, animate } from './ui.js';
 import { startWorkout } from './player.js';
 import { weightSheet, backup } from './progress.js';
 import { sendLog } from './friends.js';
 import { startLog, logAgain, usuals, recentLogs, tile, kcalText } from './log.js';
 import { move } from './moves.js';
 import { shareWorkout, shareRow, savedMenu, fromFriends } from './share.js';
+import { clockCard, timedPart } from './wod.js';
+import { scoreText } from './timed.js';
 
 export const mins = (w, lv) => Math.round(minutesOf(w, lv, S.settings.prepSecs, S.settings.tempo));
 export const count = w => w.blocks.reduce((a, b) => a + b.rounds * b.items.length, 0);
+/** Rounds and rests of a part of a workout, in words. */
+export const restText = (b, n = b.rounds) => [n > 1 ? `${n} rounds` : '', b.rest ? `${b.rest} s rest` : b.roundRest ? `${b.roundRest} s after each round` : ''].filter(Boolean).join(' · ');
 export const mainEx = w => (w.blocks.find(b => b.rounds > 1) ?? w.blocks[1] ?? w.blocks[0]).items[0].ex;
 /** Expected calories for a guided workout, counted the same way as in the player. */
 export const expect = (w, lv) => Math.round(planSteps(w, lv, S.settings.prepSecs).reduce((a, s) => a + stepSecs(s, S.settings.tempo) * (s.ex ? EX[s.ex].meta.met : 2.5), 0) / 3600 * kgOn(dayStr()));
@@ -44,7 +49,7 @@ function draftCard() {
   return html`<section class="card row"><button class="row grow" data-do="log">${tile(move(d.items[0].id))}<span class="grow"><span class="strong">Unfinished workout</span><br><span class="small muted clip">${d.items.map(e => e.name).join(', ')}</span></span><span class="accent strong">Go on</span></button><button class="icon" data-do="toss" aria-label="Throw the unfinished workout away">${icon('trash')}</button></section>`;
 }
 /** Rows for workouts in the history. */
-export const doneRow = (h, sub) => { const u = units(); return html`<button class="li" data-do="past" data-id="${h.id}">${tile(h.log ? move(h.items[0]?.id) ?? { icon: '' } : { icon: '⏱️' })}<span class="grow"><span class="strong">${h.name}</span><br><span class="small muted clip">${sub ?? (h.log ? h.items.length > 1 ? h.items.map(e => e.name).join(', ') : entryText(h.items[0], u) : plural(h.n, 'exercise'))}</span></span><span class="right"><span class="strong">${h.secs ? `${Math.max(1, Math.round(h.secs / 60))} min` : ''}</span>${h.kcal ? html`<br><span class="small muted">${kcalText(h)}</span>` : ''}</span></button>`; };
+export const doneRow = (h, sub) => { const u = units(); return html`<button class="li" data-do="past" data-id="${h.id}">${tile(h.log ? move(h.items[0]?.id) ?? { icon: '' } : { icon: '⏱️' })}<span class="grow"><span class="strong">${h.name}</span><br><span class="small muted clip">${h.wod ? `${scoreText(h.wod)} · ` : ''}${sub ?? (h.log ? h.items.length > 1 ? h.items.map(e => e.name).join(', ') : entryText(h.items[0], u) : plural(h.n, 'exercise'))}</span></span><span class="right"><span class="strong">${h.secs ? `${Math.max(1, Math.round(h.secs / 60))} min` : ''}</span>${h.kcal ? html`<br><span class="small muted">${kcalText(h)}</span>` : ''}</span></button>`; };
 function todayFacts(day) {
   const h = onDay(day), eaten = dayTotal(day).kcal, m = Math.round(h.reduce((a, x) => a + x.secs, 0) / 60);
   return html`<section class="card row stats"><button class="stat" data-tab="progress"><span class="num">${m}</span><span class="small">active min</span></button><button class="stat" data-tab="progress"><span class="num burnt">${dayBurn(day) ? `~${int(dayBurn(day))}` : 0}</span><span class="small">kcal burned</span></button><button class="stat" data-tab="food"><span class="num">${int(eaten)}</span><span class="small">kcal eaten</span></button></section>${h.length ? html`<div class="card list">${h.map(x => doneRow(x))}</div>` : ''}`;
@@ -71,7 +76,7 @@ screens.home = {
     const day = dayStr();
     return html`<div class="scroll"><div class="col">
       <header class="row"><div class="grow"><p class="small strong accent">${fmtDay(day, { weekday: 'long', day: 'numeric', month: 'long' })}</p><h1>${S.you.name ? `Hi ${S.you.name}` : 'Today'}</h1></div><button class="icon" data-do="go" data-to="settings" aria-label="Settings">${icon('gear')}</button></header>
-      ${draftCard()}${hero(day)}${todayFacts(day)}${weekCard(day)}${coachCard()}</div></div>`;
+      ${clockCard()}${draftCard()}${hero(day)}${todayFacts(day)}${weekCard(day)}${coachCard()}</div></div>`;
   },
   do: {
     start: b => begin(b.dataset.id, true), open: b => go('preview', { id: b.dataset.id }), swap: () => swapSheet(dayStr()), skip: b => skipSheet(b.dataset.day), mark: () => markDone(dayStr()),
@@ -108,23 +113,32 @@ screens.train = {
     const again = rec.length ? html`<h2>Do it again</h2><div class="card list">${rec.map(h => html`<button class="li" data-do="again" data-id="${h.id}">${tile(move(h.items[0]?.id))}<span class="grow"><span class="strong">${h.name}</span><br><span class="small muted clip">${h.items.map(e => entryText(e, u) || e.name).join(', ')}</span></span>${icon('repeat')}</button>`)}</div>` : '';
     const lib = html`<div class="card list"><button class="li" data-do="go" data-to="library"><span class="tile" aria-hidden="true">${fig('lunge', true)}</span><span class="grow"><span class="strong">Exercise library</span><br><span class="small muted">All ${EXERCISES.length} moves, with form tips and pace</span></span>${icon('next')}</button></div>`;
     const ph = S.plan && phaseOf(S.plan, day);
-    return html`<div class="scroll"><div class="col"><header class="stack"><h1>Workouts</h1><div class="row gap8 two"><button class="btn sand sm grow" data-do="log">${icon('plus')}Log a workout</button><button class="btn soft sm grow" data-do="go" data-to="scancode">${icon('qr')}Scan a workout</button></div></header>
+    return html`<div class="scroll"><div class="col"><header class="stack"><h1>Workouts</h1><div class="row gap8 two"><button class="btn sand sm grow" data-do="log">${icon('plus')}Log a workout</button><button class="btn soft sm grow" data-do="go" data-to="scancode">${icon('qr')}Scan a workout</button></div></header>${clockCard()}
       ${S.plan ? html`<div class="row between base"><h2>Your week</h2><span class="small muted">${ph.t}</span></div>
       <div class="card list">${[1, 2, 3, 4, 5, 6, 7].map(k => {
         const d = addDays(m, k - 1), p = planned(d), now = d === day, w = p?.w;
         if (!p) return html`<div class="li rest"><span class="day ${now ? 'accent strong' : 'muted'}">${dayName(k, 'short')}</span><span class="grow muted">Rest</span></div>`;
         const t = [now ? 'today' : '', p.swap && p.swap.to !== p.swap.from ? 'swapped' : '', planDone(d) ? 'done' : S.skips[d] ? 'skipped' : ''].filter(Boolean).join(', ');
         return html`<button class="li" data-do="go" data-to="preview" data-p="${JSON.stringify({ id: w.id })}"><span class="day ${now ? 'accent strong' : 'muted'}">${dayName(k, 'short')}</span><span class="grow"><span class="strong">${w.name}</span>${t ? html` <span class="tagged ${planDone(d) ? 'ok' : ''}">${t}</span>` : ''}<br><span class="small muted clip">${w.focus}</span></span><span class="strong">${mins(w, levelOn(d, w.id))} min</span></button>`;
-      })}</div><button class="btn line wide" data-do="go" data-to="plan">${icon('edit')}Change my plan</button>${again}` : again}${fromFriends()}
+      })}</div><button class="btn line wide" data-do="go" data-to="plan">${icon('edit')}Change my plan</button>${again}` : again}${fromFriends()}${timedPart()}
       <div class="row between base"><h2>${S.plan ? 'Short and guided' : 'Follow along'}</h2>${S.plan ? '' : html`<button class="btn text sm" data-do="tune">Adjust</button>`}</div>${S.plan ? '' : html`<p class="muted small">Animated workouts with voice, rep counting and rest timers.</p>`}
-      <div class="card list">${guided().map(guideRow)}</div>${lib}
+      <div class="card list">${guided().map(guideRow)}</div>
+      <h2>Workout types</h2><div class="card list">${Object.entries(GROUPS).map(([k, g]) => html`<button class="li" data-do="go" data-to="guides" data-p="${JSON.stringify({ g: k })}"><span class="tile" aria-hidden="true">${fig(g.fig, true)}</span><span class="grow"><span class="strong">${g.name}</span><br><span class="small muted">${g.hint}</span></span>${icon('next')}</button>`)}</div>
+      ${lib}
       ${S.plan ? '' : html`<section class="note"><h2>Want a plan instead?</h2><p>Pick your days and minutes, and get a week of guided workouts that adjusts to you. Your log stays.</p><button class="btn fill sm" data-do="go" data-to="plan">Make me a plan</button></section>`}</div></div>`;
   },
   do: { log: () => startLog(), again: b => logAgain(S.history.find(h => h.id === Number(b.dataset.id))), tune: tuneSheet },
 };
+screens.guides = {
+  view({ g }) {
+    const have = k => k === 'db' ? S.prefs.db : (S.prefs.gear ?? []).includes(k);
+    return html`${bar(GROUPS[g].name)}<div class="scroll"><div class="col"><div class="card list types">${GUIDES.filter(x => x.group === g).map(x => { const w = workout(x.id); return html`<button class="li" data-do="go" data-to="preview" data-p="${JSON.stringify({ id: x.id })}"><span class="tile" aria-hidden="true">${fig(x.fig ?? mainEx(w), true)}</span><span class="grow"><span class="strong">${x.name}</span><br><span class="small muted">${x.hint}</span><br><span class="tagged ${x.need && !x.need.every(have) ? '' : 'ok'}">${needs(x)}</span></span><span class="strong">${mins(w, levelOn(dayStr(), x.id))} min</span></button>`; })}</div>
+      <p class="small muted">Made for your level and the limits you set. Tap one to see the moves, swap any of them or make it harder.</p></div></div>`;
+  },
+};
 /** Level and limits for the short guided workouts, for people without a plan. */
 async function tuneSheet() {
-  const P = structuredClone(S.prefs), body = () => html`<div class="f">Level<div class="seg">${[[1, 'New'], [2, 'Sometimes'], [3, 'A lot']].map(([k, l]) => html`<button data-do="exp" data-v="${k}" aria-pressed="${k === P.exp}">${l}</button>`)}</div></div><div class="f">Go easy on<div class="chips">${Object.entries(LIMITS).map(([k, l]) => html`<button class="chip" data-do="flip" data-k="avoid" data-v="${k}" aria-pressed="${P.avoid.includes(k)}">${l}</button>`)}</div></div>${dumbbells(P)}<button class="btn fill wide" data-do="ok">Save</button>`;
+  const P = structuredClone(S.prefs), body = () => html`<div class="f">Level<div class="seg">${[[1, 'New'], [2, 'Sometimes'], [3, 'A lot']].map(([k, l]) => html`<button data-do="exp" data-v="${k}" aria-pressed="${k === P.exp}">${l}</button>`)}</div></div><div class="f">Go easy on<div class="chips">${Object.entries(LIMITS).map(([k, l]) => html`<button class="chip" data-do="flip" data-k="avoid" data-v="${k}" aria-pressed="${P.avoid.includes(k)}">${l}</button>`)}</div></div><div class="f">Equipment${equipment(P)}</div><button class="btn fill wide" data-do="ok">Save</button>`;
   const again = d => { $('.body', d).innerHTML = body(); }, on = d => prefHandlers(P, () => again(d));
   if (await sheet('Adjust the guided workouts', body(), { exp: (b, _, d) => { P.exp = Number(b.dataset.v); again(d); }, flip: (b, _, d) => on(d).flip(b), db: (b, _, d) => on(d).db(b), ok: (_, c) => c(true) })) { S.prefs = P; newExtras(); refresh(); toast('Guided workouts updated'); }
 }
@@ -156,19 +170,24 @@ export const exRow = (id, target, swap) => html`<div class="card row" style="pad
 screens.preview = {
   view({ id }) {
     const w = workout(id); if (!w) return html`${bar('Workout')}<div class="col"><p>This workout is no longer in your plan.</p></div>`;
-    const day = dayStr(), lv = levelOn(day, id), one = S.swaps[day]?.to === id && S.swaps[day].diff !== 'usual', steps = planSteps(w, lv, 0).filter(s => s.ex && s.round === 1), ph = S.plan ? phaseOf(S.plan, day) : { m: 1 }, burnt = expect(w, lv);
-    return html`${bar(w.name)}<div class="scroll"><div class="col gap8" style="padding-top:4px"><p class="muted">${w.focus}</p>${shareRow(w)}
-      <div class="card row"><div class="grow"><div class="strong">Difficulty ${Math.round(usual(id) * 100)}%</div><div class="small muted">${one ? 'Plus today’s one-off change from Swap.' : ph.m !== 1 ? `${ph.t}, so today runs at ${Math.round(lv * 100)}%.` : 'Scales reps and times. Your feedback moves it 10%.'}</div></div><button class="icon" data-do="lv" data-v="-0.1" aria-label="Easier">${icon('minus')}</button><button class="icon" data-do="lv" data-v="0.1" aria-label="Harder">${icon('plus')}</button></div>
-      ${w.blocks.map(b => html`<div class="row between" style="margin-top:12px"><h2>${b.name}</h2><span class="small muted">${b.rounds > 1 ? `${b.rounds} rounds · ` : ''}${b.rest} s rest</span></div>${steps.filter(s => s.block === b.name).map(s => exRow(s.ex, targetText(s), true))}`)}</div></div>
+    const day = dayStr(), lv = levelOn(day, id), one = S.swaps[day]?.to === id && S.swaps[day].diff !== 'usual', steps = planSteps(w, lv, 0).filter(s => s.ex && s.round === 1), type = guideOf(id), fixed = w.blocks.some(b => b.fixed), ph = S.plan ? phaseOf(S.plan, day) : { m: 1 }, burnt = expect(w, lv);
+    return html`${bar(w.name)}<div class="scroll"><div class="col gap8" style="padding-top:4px"><p class="muted">${w.focus}</p>${type ? html`<p class="strong">${needs(type) === 'No equipment' ? 'No equipment needed' : `You need: ${needs(type).toLowerCase()}`}</p>${type.note ? html`<p class="note small">${type.note}</p>` : ''}` : ''}${shareRow(w)}
+      <div class="card row"><div class="grow"><div class="strong">Difficulty ${Math.round(usual(id) * 100)}%</div><div class="small muted">${one ? 'Plus today’s one-off change from Swap.' : ph.m !== 1 ? `${ph.t}, so today runs at ${Math.round(lv * 100)}%.` : fixed ? 'Adds or drops rounds. The clock stays the same.' : 'Scales reps and times. Your feedback moves it 10%.'}</div></div><button class="icon" data-do="lv" data-v="-0.1" aria-label="Easier">${icon('minus')}</button><button class="icon" data-do="lv" data-v="0.1" aria-label="Harder">${icon('plus')}</button></div>
+      ${w.blocks.map(b => { const l = steps.filter(s => s.block === b.name), n = l[0]?.rounds ?? 1; return html`<div class="row between" style="margin-top:12px"><h2>${b.name}</h2><span class="small muted">${restText(b, n)}</span></div>${l.map(s => exRow(s.ex, targetText(s), true))}`; })}${Object.keys(S.guides?.[id] ?? {}).length ? html`<button class="btn text" data-do="original">Back to the original moves</button>` : ''}</div></div>
       <div class="foot"><button class="btn fill wide" data-do="start" data-id="${id}">${icon('play')}Start · ${mins(w, lv)} min${burnt ? ` · ~${int(burnt)} kcal` : ''}</button></div>`;
   },
   do: {
     start: b => begin(b.dataset.id, true), share: (_, { id }) => shareWorkout(workout(id)), more: (_, { id }) => savedMenu(id),
     lv(b, { id }) { setLevel(id, usual(id) + Number(b.dataset.v)); refresh(); },
+    original(_, { id }) { delete S.guides[id]; save(); refresh(); },
     async swapex(b, { id }) {
-      const w = workout(id), from = b.dataset.id, used = w.blocks.flatMap(x => x.items.map(i => i.ex)), alts = alternatives(from, S.prefs, used).slice(0, 8);
+      const w = workout(id), type = guideOf(id), from = b.dataset.id, used = w.blocks.flatMap(x => x.items.map(i => i.ex)), alts = alternatives(from, type ? guidePrefs(id, S.prefs) : S.prefs, used).slice(0, 8);
       const to = await sheet(`Instead of ${EX[from].name.toLowerCase()}`, alts.length ? html`${alts.map(x => html`<button class="pick" data-do="to" data-id="${x.id}" style="padding:8px"><span class="thumb">${fig(x.id, true)}</span><span class="grow"><span class="strong">${x.name}</span><br><span class="small muted">${x.muscles} · ${['', 'easier', 'medium', 'hard'][x.meta.lv]}</span></span></button>`)}` : html`<p>Nothing similar fits your settings. Change them in “Change my plan”.</p>`, { to: (x, c) => c(x.dataset.id) });
       if (!to) return;
+      if (type) { // these are made fresh each time, so only the choice is kept
+        const was = w.blocks.flatMap(x => x.items).find(i => i.ex === from).was, before = structuredClone(S.guides ?? {}); S.guides ??= {}; (S.guides[id] ??= {})[was] = to; save(); refresh();
+        return toast(`${EX[to].name} it is`, 'Undo', () => { S.guides = before; save(); refresh(); });
+      }
       const old = structuredClone(w);
       for (const k of w.blocks) for (const i of k.items) if (i.ex === from) { i.ex = to; if (EX[to].kind === 'time' && i.reps) { delete i.reps; i.secs = EX[to].meta.amt; } else if (EX[to].kind === 'reps' && i.secs && k.name === 'Main circuit') { delete i.secs; i.reps = EX[to].meta.amt; } }
       save(); refresh(); toast(`${EX[to].name} it is`, 'Undo', () => { Object.assign(w, old); save(); refresh(); });
@@ -189,10 +208,25 @@ screens.exercise = {
     <div class="row between" style="margin-top:10px"><h2>Pace</h2>${S.settings.tempo[id] ? html`<button class="btn text" data-do="reset">Reset</button>` : ''}</div>${tempoSliders(id)}</div></div><div class="foot"><button class="btn line wide" data-do="log">${icon('plus')}Log this exercise</button></div>`,
   on: { 'input:t': (el, { id }) => setTempo(id, el) }, do: { log: (_, { id }) => startLog(id), reset(_, { id }) { delete S.settings.tempo[id]; save(); refresh(); } },
 };
-let area = '';
+let area = '', kit = '', find = '';
+const gearIs = (...l) => x => x.meta.gear.some(g => l.includes(g));
+const KITS = {
+  none: ['No equipment', x => !x.meta.gear.length && x.meta.pat !== 'stretch'], calm: ['Stretch & yoga', x => x.meta.pat === 'stretch'], db: ['Dumbbells', gearIs('db')], kb: ['Kettlebell', gearIs('kb')], bb: ['Barbell', gearIs('bb')], band: ['Bands', gearIs('band')],
+  bar: ['Bars & rings', gearIs('pull', 'bars', 'rings', 'climbrope')], gym: ['Machines & cables', gearIs('machine', 'cable')],
+};
+function libList() {
+  const qs = words(find).map(stem), rank = x => score(qs, words(x.name), words(`${x.muscles} ${x.meta.area.join(' ')} ${move(x.id)?.alt ?? ''}`));
+  let l = EXERCISES.filter(x => (!area || x.meta.area.includes(area)) && (!kit || KITS[kit][1](x)));
+  if (qs.length) l = l.map(x => [rank(x), x]).filter(r => r[0]).sort((a, b) => b[0] - a[0]).map(r => r[1]);
+  return html`<p class="small muted" role="status">${plural(l.length, 'exercise')}</p>${l.map(x => exRow(x.id))}${l.length ? '' : html`<p class="muted">Nothing fits all of that. Try fewer filters.</p>`}`;
+}
+const chipRow = (what, list, cur, name) => html`<div class="chips slide" role="group" aria-label="${name}">${list.map(([k, l]) => html`<button class="chip" data-do="${what}" data-v="${k}" aria-pressed="${k === cur}">${l}</button>`)}</div>`;
+const showLib = () => { const b = $('#lib'); b.innerHTML = libList(); animate(b); }, press = b => { for (const c of b.parentElement.children) c.setAttribute('aria-pressed', c === b); showLib(); };
 screens.library = {
-  view: () => html`${bar('Exercises')}<div class="scroll"><div class="col gap8"><div class="chips slide">${[['', 'All'], ...Object.entries(FOCUS), ['db', 'Dumbbells']].map(([k, l]) => html`<button class="chip" data-do="area" data-v="${k}" aria-pressed="${k === area}">${l}</button>`)}</div>${EXERCISES.filter(x => !area || (area === 'db' ? x.meta.db : x.meta.area.includes(area))).map(x => exRow(x.id))}</div></div>`,
-  do: { area(b) { area = b.dataset.v; refresh(); } },
+  view: () => { find = ''; return html`${bar('Exercises')}<div class="scroll"><div class="col gap8"><form class="find">${icon('search')}<input class="in" type="search" name="find" placeholder="Search exercises" aria-label="Search exercises" autocomplete="off" autocorrect="off" enterkeyhint="search"></form>
+    ${chipRow('area', [['', 'Whole body'], ...Object.entries(FOCUS)], area, 'Body area')}${chipRow('kit', [['', 'Any equipment'], ...Object.entries(KITS).map(([k, v]) => [k, v[0]])], kit, 'Equipment')}<div id="lib" class="stack gap8">${libList()}</div></div></div>`; },
+  on: { 'input:find': el => { find = el.value; showLib(); } },
+  do: { area(b) { area = b.dataset.v; press(b); }, kit(b) { kit = b.dataset.v; press(b); } },
 };
 
 // plan builder (also used by onboarding)
@@ -201,10 +235,10 @@ const multi = (obj, cur, name) => html`<div class="chips">${Object.entries(obj).
 export const daysAndTime = P => html`<h2>Which days?</h2><div class="week">${[1, 2, 3, 4, 5, 6, 7].map(d => html`<button type="button" class="${P.weekdays.includes(d) ? 'done' : ''}" data-do="day" data-v="${d}" aria-pressed="${P.weekdays.includes(d)}" aria-label="${dayName(d)}"><span>${dayName(d, 'narrow')}</span><b>${P.weekdays.includes(d) ? '✓' : ''}</b></button>`)}</div>
   <h2>How long each time?</h2><div class="chips">${[10, 15, 20, 30, 45].map(m => html`<button type="button" class="chip" data-do="mins" data-v="${m}" aria-pressed="${m === P.mins}">${m} min</button>`)}</div>`;
 export const focusAndLimits = P => html`<h2>Anything to focus on?</h2><p class="muted small">Up to two. Leave empty for a balanced week.</p>${multi(FOCUS, P.focus, 'focus')}<h2>Anything to go easy on?</h2><p class="muted small">Moves that load these are left out completely.</p>${multi(LIMITS, P.avoid, 'avoid')}
-  <h2>Equipment</h2>${dumbbells(P)}`;
-const dumbbells = P => html`<button type="button" class="toggle card" role="switch" aria-checked="${P.db}" data-do="db"><span class="grow"><span class="strong">I have dumbbells</span><br><span class="small muted">Or filled water bottles. Adds curls, rows and presses.</span></span><i></i></button>`;
+  <h2>What do you have?</h2><p class="muted small">Moves that need anything else are left out. Filled water bottles work as dumbbells.</p>${equipment(P)}`;
+const equipment = P => html`<div class="chips">${Object.entries(EQUIP).map(([k, l]) => k === 'db' ? html`<button type="button" class="chip" data-do="db" aria-pressed="${!!P.db}">${l}</button>` : html`<button type="button" class="chip" data-do="flip" data-k="gear" data-v="${k}" aria-pressed="${(P.gear ?? []).includes(k)}">${l}</button>`)}</div>`;
 export const prefHandlers = (P, again) => ({
-  flip(b) { const l = P[b.dataset.k], v = b.dataset.v, i = l.indexOf(v); if (i >= 0) l.splice(i, 1); else { l.push(v); if (b.dataset.k === 'focus' && l.length > 2) l.shift(); } again(); },
+  flip(b) { const l = P[b.dataset.k] ??= [], v = b.dataset.v, i = l.indexOf(v); if (i >= 0) l.splice(i, 1); else { l.push(v); if (b.dataset.k === 'focus' && l.length > 2) l.shift(); } again(); },
   day(b) { const d = Number(b.dataset.v), i = P.weekdays.indexOf(d); if (i >= 0) { if (P.weekdays.length > 1) P.weekdays.splice(i, 1); else toast('Pick at least one day.'); } else P.weekdays.push(d); P.weekdays.sort(); again(); },
   mins(b) { P.mins = Number(b.dataset.v); again(); }, db() { P.db = !P.db; again(); },
 });

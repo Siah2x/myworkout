@@ -9,6 +9,7 @@ export const EFFORT = ['Easy', 'Moderate', 'Hard'];
 // id, name, other search words, category, icon, tracks (s: sets and reps, t: time, d: time and distance),
 // effort in METs for easy/moderate/hard, options
 // Options: v = usual km/h, for when there's only a distance. by = effort from speed. seat = the body is supported, so worn weight hardly matters.
+// rep = seconds for one rep, where that's far from the usual 3.5.
 // METs are from the 2024 Compendium of Physical Activities, or the nearest listed activity.
 const LIST = [
   ['walk', 'Walking', 'walk stroll steps', 'cardio', '🚶', 'd', [3, 3.8, 5.5], { v: [4, 5, 6.5], by: 'walk' }],
@@ -68,6 +69,32 @@ const LIST = [
   ['kbswing', 'Kettlebell swings', 'kettlebell swing', 'gym', '🏋️', 's', [7.5, 9.8, 11], { cont: true }],
   ['carry', 'Farmer’s carry', 'farmer walk loaded', 'gym', '🏋️', 'd', [4, 6, 7.5], { v: [3, 4, 5], short: true }],
   ['sled', 'Sled push', 'prowler pull', 'gym', '🏋️', 'd', [6, 8, 11], { v: [2, 3, 4], short: true }],
+
+  // movements for timed workouts
+  ['thruster', 'Thrusters', 'barbell front squat press crossfit', 'gym', '🏋️', 's', [3.5, 5, 6]],
+  ['frontsquat', 'Front squat', 'barbell legs', 'gym', '🏋️', 's', [3.5, 5, 6]],
+  ['ohs', 'Overhead squat', 'barbell legs', 'gym', '🏋️', 's', [3.5, 5, 6]],
+  ['pushpress', 'Push press', 'push jerk barbell shoulder', 'gym', '🏋️', 's', [3.5, 5, 6]],
+  ['cj', 'Clean & jerk', 'clean and jerk barbell olympic weightlifting', 'gym', '🏋️', 's', [3.5, 5, 6]],
+  ['powerclean', 'Power clean', 'hang squat clean barbell olympic weightlifting', 'gym', '🏋️', 's', [3.5, 5, 6]],
+  ['snatch', 'Snatch', 'power hang barbell olympic weightlifting', 'gym', '🏋️', 's', [3.5, 5, 6]],
+  ['sdhp', 'Sumo deadlift high pull', 'sdhp barbell', 'gym', '🏋️', 's', [3.5, 5, 6]],
+  ['dbsnatch', 'Dumbbell snatch', 'one arm', 'gym', '🏋️', 's', [3.5, 5, 6]],
+  ['wallball', 'Wall balls', 'wall ball shot medicine ball crossfit', 'gym', '🏐', 's', [3.8, 6, 7.5], { cont: true }],
+  ['boxjump', 'Box jumps', 'jump over plyo', 'body', '📦', 's', [3.8, 6, 7.5], { cont: true }],
+  ['ttb', 'Toes-to-bar', 'toes to bar knees to elbows hanging abs', 'gym', '💪', 's', [3.8, 6, 7.5], { cont: true }],
+  ['muscleup', 'Muscle-ups', 'ring bar', 'gym', '💪', 's', [3.8, 6, 7.5], { cont: true }],
+  ['ringdip', 'Ring dips', 'triceps chest', 'gym', '💪', 's', [3.8, 6, 7.5], { cont: true }],
+  ['ringrow', 'Ring rows', 'back inverted row', 'gym', '💪', 's', [3, 3.8, 6], { cont: true }],
+  ['ropeclimb', 'Rope climbs', 'legless', 'gym', '🪢', 's', [3.8, 6, 7.5], { cont: true }],
+  ['hspu', 'Handstand push-ups', 'hspu wall shoulder', 'body', '🤸', 's', [3.8, 6, 7.5], { cont: true }],
+  ['hswalk', 'Handstand walk', '', 'body', '🤸', 'd', [3.8, 6, 7.5], { v: [1, 1.5, 2], short: true }],
+  ['pistol', 'Pistol squats', 'single leg one legged', 'body', '🦵', 's', [3.8, 6, 7.5], { cont: true }],
+  ['ghd', 'GHD sit-ups', 'abs core', 'gym', '💪', 's', [2.8, 3.8, 7.5], { cont: true }],
+  ['backext', 'Back extensions', 'ghd hyperextension lower back', 'gym', '💪', 's', [2.8, 3.8, 6], { cont: true }],
+  ['dubs', 'Double-unders', 'double under jump rope skipping', 'cardio', '🪢', 's', [8.3, 11.8, 12.3], { cont: true, rep: .6 }],
+  ['airbike', 'Air bike', 'assault echo fan bike', 'cardio', '🚲', 'd', [4, 6.8, 10.3], { v: [18, 24, 30], seat: true }],
+  ['skierg', 'Ski machine', 'ski erg', 'cardio', '🎿', 'd', [5, 7.3, 11], { v: [8, 10.5, 13], short: true }],
 
   ['yoga', 'Yoga', 'hatha vinyasa flow yin', 'class', '🧘', 't', [2.3, 3, 4]],
   ['poweryoga', 'Power yoga', 'hot yoga bikram ashtanga', 'class', '🧘', 't', [3, 4, 6]],
@@ -132,11 +159,36 @@ const LIST = [
   ['boxes', 'Moving boxes', 'furniture lifting carrying', 'out', '📦', 't', [4, 5.8, 9]],
 ];
 
-const known = new Map(LIST.map(([id, name, alt, cat, icon, t, met, o]) => [id, { id, name, alt, cat, icon, t, met, ...o }]));
+// Added with the animated figures. NEW has the same columns as LIST. FIGURE: activities that borrow another one's figure.
+const NEW = [
+  ['airbike', 'Air bike', 'assault echo fan bike', 'cardio', '🚲', 't', [6.8, 8.8, 11], { seat: true }],
+  ['skierg', 'Ski machine', 'ski erg nordic', 'cardio', '🎿', 't', [6.8, 8.5, 10.5]],
+  ['battlerope', 'Battle ropes', 'rope waves slams', 'cardio', '🪢', 't', [3.8, 7.5, 9]],
+  ['calisthenics', 'Calisthenics', 'bodyweight workout home', 'body', '🤸', 't', [2.8, 3.8, 7.5]],
+  ['kbwork', 'Kettlebell workout', 'girya', 'gym', '🏋️', 't', [5, 7.5, 9.8]],
+  ['bandwork', 'Resistance band workout', 'elastic bands tubes', 'gym', '💪', 't', [2.8, 3.5, 5]],
+  ['mobility', 'Mobility', 'joints warm up flexibility', 'class', '🤸', 't', [2, 2.3, 2.8]],
+];
+const FIGURE = {
+  mtb: 'bike', spin: 'gymbike', hike: 'ruck', hiit: 'burpee', circuit: 'kbswing', weights: 'deadlift', smith: 'bbsquat', yoga: 'downdog', poweryoga: 'warrior2', pilates: 'hundred', barre: 'plie',
+  stretching: 'seatfold', step: 'stepup', kickbox: 'frontkick', calisthenics: 'pushup', kbwork: 'kbgoblet', bandwork: 'bandrow', mobility: 'greatstretch', cleanjerk: 'cj',
+};
+// other names people search for
+const ALSO = {
+  ttb: 't2b knees to elbows', cj: 'and olympic weightlifting', cleanjerk: 'and', spin: 'bike', gymbike: 'spin', stepmill: 'stair master', stretching: 'foam rolling roller', kbwork: 'turkish get up', muscleup: 'ring bar', kbswing: 'kb', snatch: 'olympic weightlifting', powerclean: 'olympic weightlifting', dubs: 'du jump rope skipping', rower: 'row', hspu: 'hspu', sdhp: 'sdhp', rdl: 'rdl', dbrdl: 'rdl', kbgoblet: 'goblet squat', dbsnatch: 'snatch',
+  pistol: 'single leg squat', invrow: 'australian pull up bodyweight row', chinup: 'chinup', deadhang: 'dead hang grip', skull: 'skull crusher', pullover: 'lat', cablekick: 'glute', goodmorning: 'hinge', downdog: 'downward facing dog', updog: 'upward facing dog', savasana: 'corpse pose relax', sunflow: 'sun salutation surya namaskar vinyasa', lowplank: 'chaturanga', seatfold: 'paschimottanasana', deepsquat: 'malasana', kneehug: 'apanasana', greatstretch: 'world greatest stretch spiderman',
+  jab: 'shadow boxing punch', hook: 'boxing punch', uppercut: 'boxing punch', slip: 'boxing bob weave', kneestrike: 'kickboxing muay thai', frontkick: 'kickboxing teep', hundred: 'pilates', rollup: 'pilates', singleleg: 'pilates', doubleleg: 'pilates', scissors: 'pilates', legcircle: 'pilates', plie: 'barre ballet', pliereleve: 'barre ballet', arabesque: 'barre ballet', catcow: 'cat cow spine', bandwalk: 'monster walk lateral',
+};
+const WITH = { bb: 'barbell', db: 'dumbbell db', kb: 'kettlebell kb', band: 'resistance band', cable: 'cable machine gym', machine: 'machine gym', pull: 'bar', bars: 'bar', rings: 'gymnastic rings', box: 'bench box' };
+
+const known = new Map([...LIST, ...NEW.filter(n => !LIST.some(l => l[0] === n[0]))].map(([id, name, alt, cat, icon, t, met, o]) => [id, { id, name, alt, cat, icon, t, met, ...o }]));
 for (const x of EXERCISES) {
-  const m = x.meta.met, still = x.meta.pat === 'stretch';
-  known.set(x.id, { id: x.id, name: x.name, alt: `${x.muscles} ${x.meta.area.join(' ')} ${x.meta.db ? 'dumbbell' : 'bodyweight'}`, cat: x.meta.db ? 'gym' : 'body', icon: '', ex: x.id, t: 's', hold: x.kind === 'time', met: still ? [m, m, m] : [m * .85, m, m * 1.2], cont: true });
+  const have = known.get(x.id); if (have) { have.ex = x.id; continue; } // keeps its own numbers and gets the figure
+  const m = x.meta.met, still = x.meta.pat === 'stretch', gear = x.meta.gear;
+  known.set(x.id, { id: x.id, name: x.name, alt: `${x.muscles} ${x.meta.area.join(' ')} ${gear.map(g => WITH[g] ?? '').join(' ') || 'bodyweight'}`, cat: gear.length ? 'gym' : 'body', icon: '', ex: x.id, t: 's', hold: x.kind === 'time', met: still ? [m, m, m] : [m * .85, m, m * 1.2], cont: true });
 }
+for (const id in FIGURE) known.get(id).ex = FIGURE[id];
+for (const id in ALSO) known.get(id).alt += ` ${ALSO[id]}`;
 let mine = () => [];
 /** Tells this file where people's own activities are kept. */
 export const useMine = f => { mine = f; };
@@ -151,7 +203,7 @@ const COMMON = new Set(['walk', 'run', 'bike', 'swim', 'weights', 'yoga', 'hike'
 export function searchMoves(q, max = 40) {
   const qs = words(q).map(stem); if (!qs.length) return [];
   const own = mine().map(m => ({ m, name: words(m.name), alt: [] })), out = [];
-  for (const { m, name, alt } of [...own, ...index]) { const v = score(qs, name, alt); if (v) out.push([v - name.length * .15 + (m.mine ? 1.5 : 0) + (COMMON.has(m.id) ? 6 : 0), m]); }
+  for (const { m, name, alt } of [...own, ...index]) { const v = score(qs, name, alt); if (v) out.push([v - name.length * .15 + (m.mine ? 1.5 : 0) + (COMMON.has(m.id) ? 6 : 0) + (name.map(stem).join() === qs.join() ? 9 : 0), m]); }
   return out.sort((a, b) => b[0] - a[0]).slice(0, max).map(x => x[1]);
 }
 
@@ -176,7 +228,7 @@ const TOP = { walk: 11, run: 26, bike: 65 };
 const along = (c, v) => { if (v <= c[0][0]) return c[0][1]; for (let i = 1; i < c.length; i++) if (v <= c[i][0]) { const [a, x] = c[i - 1], [b, y] = c[i]; return x + (y - x) * (v - a) / (b - a); } return c.at(-1)[1]; };
 
 const RESTING = 2.5, FALLBACK = { t: 't', met: [3, 5, 7] };
-const repSecs = m => m.ex && !m.hold ? cycle(EX[m.ex], EX[m.ex].tempo) / repsPerCycle(EX[m.ex]) : 3.5;
+const repSecs = m => m.rep ?? (m.ex && !m.hold ? cycle(EX[m.ex], EX[m.ex].tempo) / repsPerCycle(EX[m.ex]) : 3.5);
 export const setWork = (m, s) => s.s || (s.r || 0) * repSecs(m);
 
 /**
@@ -242,7 +294,7 @@ const clockText = s => { s = Math.round(s); return `${Math.floor(s / 60)}:${Stri
 /** One-line summary of an entry, such as "3 × 12 · 45 lb · weighted vest 20 lb". */
 export function entryText(e, u, m = move(e.id)) {
   const unit = distUnit(m, u);
-  return [setsText(e.sets, u), e.secs ? timeText(e.secs) : '', e.m ? `${toDist(e.m, unit).toLocaleString()} ${unit}` : '', gearText(e.gear, u)].filter(Boolean).join(' · ');
+  return [setsText(e.sets, u), e.secs ? timeText(e.secs) : '', e.m ? `${toDist(e.m, unit).toLocaleString()} ${unit}` : '', e.cal ? `${e.cal} cal` : '', gearText(e.gear, u)].filter(Boolean).join(' · ');
 }
 /** A name for a workout from what's in it. */
 export const autoName = items => !items.length ? 'Workout' : items.length === 1 ? items[0].name : items.length === 2 ? `${items[0].name} + ${items[1].name}` : `${items[0].name} + ${items.length - 1} more`;

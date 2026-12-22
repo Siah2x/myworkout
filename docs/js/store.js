@@ -1,8 +1,9 @@
 // App state. Kept in localStorage; photos are in IndexedDB.
 import { dayStr, addDays, monday } from './dates.js';
 import { EX } from './exercises.js';
-import { phaseOf, makePlan, makeExtras } from './planner.js';
+import { phaseOf, makePlan, makeExtras, guide } from './planner.js';
 import { useMine } from './moves.js';
+import { badTimed } from './timed.js';
 import { suggest } from './body.js';
 import { badShared } from './share-code.js';
 import { clamp } from './ui.js';
@@ -21,6 +22,7 @@ const fresh = () => ({
   settings: { voice: true, countReps: true, beeps: true, prepSecs: 10, tempo: {}, level: {}, load: '' },
   history: [], draft: null, favs: [], myMoves: [], lastGear: {},
   shared: [], // workouts from friends, newest first. A new plan leaves them alone
+  wods: [], wodDraft: null, clock: null, // timed workouts, one being built, and the stopwatch. Scores are in history
   swaps: {}, skips: {}, meals: [], myFoods: [], lastPortion: {}, weights: [], water: {}, hidden: {}, backupAt: '', who: '', sentAt: '',
 });
 const merge = (a, b) => { for (const k in b) if (b[k] !== undefined) a[k] = b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && a[k] && typeof a[k] === 'object' && !Array.isArray(a[k]) ? merge(a[k], b[k]) : b[k]; return a; };
@@ -45,6 +47,7 @@ export function checkBackup(d) {
   if ([x.favs, x.myMoves].some(l => l != null && !Array.isArray(l)) || (x.myMoves ?? []).some(m => !plain(m) || !Array.isArray(m.met))) return 'The activities in this backup are damaged.';
   if (x.history.some(h => !plain(h) || typeof h.day !== 'string' || badItems(h.items) || (h.log && !h.items?.length) || badItems(h.gear?.map(g => ({ name: '', ...g }))))) return 'The workouts in this backup are damaged.';
   if (x.draft && (!plain(x.draft) || !Array.isArray(x.draft.items) || badItems(x.draft.items))) return 'The unfinished workout in this backup is damaged.';
+  if (badTimed(x)) return 'The timed workouts in this backup are damaged.';
   if (x.meals.some(m => !plain(m) || !Array.isArray(m.items) || typeof m.day !== 'string')) return 'The meals in this backup are damaged.';
   if (badShared(x.shared)) return 'The workouts from friends in this backup are damaged.';
   if (badWorkouts(x.shared?.filter(w => w.kind === 'guided')) || badPlan(x.plan) || badPlan(x.oldPlan) || badWorkouts(x.extras)) return 'The plan in this backup uses exercises this version doesn’t have. Update the app first.';
@@ -69,7 +72,8 @@ export function planBack() { const t = dayStr(); S.plan = { ...S.oldPlan, made: 
 export const LV = [.5, 2];
 export const guided = () => S.plan?.extras ?? S.extras ?? [];
 export const allWorkouts = () => [...(S.plan?.workouts ?? []), ...guided(), ...S.shared.filter(w => w.kind === 'guided')];
-export const workout = id => allWorkouts().find(w => w.id === id);
+/** One of those, or a guided type, which is made fresh each time. */
+export const workout = id => allWorkouts().find(w => w.id === id) ?? guide(id, S.prefs, S.guides);
 export const usual = id => S.settings.level[id] ?? 1;
 export const setLevel = (id, v) => { S.settings.level[id] = Math.round(clamp(v, ...LV) * 100) / 100; save(); };
 /** The day's workout after any swap, or null on a rest day or without a plan. */

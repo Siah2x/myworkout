@@ -1,7 +1,7 @@
 // Start-up and updates.
 import { S, load, save } from './store.js';
 import { tempoOf } from './planner.js';
-import { start } from './nav.js';
+import { start, top } from './nav.js';
 import { useTempo, toast } from './ui.js';
 import './workouts.js';
 import './log.js';
@@ -10,12 +10,14 @@ import './food.js';
 import './progress.js';
 import './friends.js';
 import { isLink } from './share.js';
+import { resumeClock } from './wod.js';
 import { installed } from './settings.js';
 import { playing } from './player.js';
 
 load();
 useTempo(id => tempoOf(id, S.settings.tempo));
 start(location.hash === '#friends' ? 'friends' : isLink(location.hash) ? 'opened' : S.ready ? 'home' : installed() ? 'hello' : 'install');
+if (S.ready && location.hash !== '#friends' && top().name !== 'opened') resumeClock();
 addEventListener('pagehide', save);
 if (S.ready) navigator.storage?.persist?.().catch(() => {});
 

@@ -9,6 +9,8 @@ import { weightSheet } from './progress.js';
 import { foodFrom } from './food.js';
 import { startAgain } from './workouts.js';
 import { shareWorkout } from './share.js';
+import { openTimed, scoreCard, editScore, hasWod } from './wod.js';
+import { scoreText } from './timed.js';
 
 const POPULAR = ['walk', 'run', 'bike', 'weights', 'squat', 'pushup', 'yoga', 'swim'];
 const FEEL = { easy: 'Too easy', right: 'Just right', hard: 'Too hard' };
@@ -49,14 +51,14 @@ export function usuals(max) {
   return [...new Set([...ids, ...POPULAR])].map(move).filter(Boolean).slice(0, max);
 }
 /** The last few different workouts that were logged. */
-export const recentLogs = max => { const seen = new Set(); return [...S.history].filter(h => h.log).sort((a, b) => a.day + a.time < b.day + b.time ? 1 : -1).filter(h => { const k = h.items.map(e => e.id).join(); return !seen.has(k) && seen.add(k); }).slice(0, max); };
+export const recentLogs = max => { const seen = new Set(); return [...S.history].filter(h => h.log && !h.wod).sort((a, b) => a.day + a.time < b.day + b.time ? 1 : -1).filter(h => { const k = h.items.map(e => e.id).join(); return !seen.has(k) && seen.add(k); }).slice(0, max); };
 const lastTime = (id, not) => { for (const h of [...S.history].reverse()) if (h.id !== not) for (const e of h.items ?? []) if (e.id === id && (e.sets?.length || e.secs || e.m)) return e; };
 
 // picking an activity
 let q = '', cat = '';
 const catsNow = () => ({ '': 'Popular', ...(S.myMoves.length ? { mine: 'Mine' } : {}), ...CATS });
 function row(m, d) {
-  const kg = kgOn(d.day), on = d.items.some(e => e.id === m.id), sub = m.ex ? [EX[m.ex].muscles.split(' · ')[0], ''] : [m.mine ? 'Yours' : CATS[m.cat], m.t === 's' ? '' : `~${int(m.met[1] * kg / 2)} kcal / 30 min`];
+  const kg = kgOn(d.day), on = d.items.some(e => e.id === m.id), sub = m.ex && m.t === 's' ? [EX[m.ex].muscles.split(' · ')[0], ''] : [m.mine ? 'Yours' : CATS[m.cat], m.t === 's' ? '' : `~${int(m.met[1] * kg / 2)} kcal / 30 min`];
   return html`<div class="li"><button class="row grow" data-do="pick" data-id="${m.id}">${tile(m)}<span class="grow"><span class="strong">${m.name}</span><br><span class="small muted">${sub.filter(Boolean).join(' · ')}</span></span></button>${m.mine ? html`<button class="icon" data-do="edit" data-id="${m.id}" aria-label="Edit ${m.name}">${icon('edit')}</button>` : ''}<button class="icon ${on ? 'on' : 'ringed'}" data-do="plus" data-id="${m.id}" aria-label="${on ? 'Added' : `Add ${m.name} and keep looking`}">${icon(on ? 'check' : 'plus')}</button></div>`;
 }
 function found(d) {
@@ -64,19 +66,20 @@ function found(d) {
     const r = searchMoves(q);
     return html`${r.length ? html`<div class="card list">${r.map(m => row(m, d))}</div>` : html`<p class="muted">Nothing called “${q.trim()}” yet.</p>`}<button class="btn line wide" data-do="own">${icon('plus')}<span class="clip">Add “${q.trim().slice(0, 40)}” as my own</span></button>`;
   }
-  const recent = d.items.length ? [] : recentLogs(3), favs = usuals(8), u = units();
+  const recent = d.items.length || d.add ? [] : recentLogs(3), favs = d.first ? d.first.map(move) : usuals(8), u = units();
   const list = cat === 'mine' ? S.myMoves : cat ? allMoves().filter(m => m.cat === cat && !m.mine) : favs;
   return html`${recent.length ? html`<h2>Do it again</h2><div class="card list">${recent.map(h => html`<button class="li" data-do="again" data-id="${h.id}">${tile(move(h.items[0]?.id))}<span class="grow"><span class="strong">${h.name}</span><br><span class="small muted clip">${h.items.map(e => entryText(e, u) || e.name).join(', ')}</span></span>${icon('repeat')}</button>`)}</div>` : ''}
-    <div class="chips slide">${Object.entries(catsNow()).map(([k, l]) => html`<button class="chip" data-do="cat" data-v="${k}" aria-pressed="${k === cat}">${k ? l : S.history.some(h => h.log) || S.favs.length ? 'Yours & popular' : l}</button>`)}</div>
+    <div class="chips slide">${Object.entries(catsNow()).map(([k, l]) => html`<button class="chip" data-do="cat" data-v="${k}" aria-pressed="${k === cat}">${k || d.first ? l : S.history.some(h => h.log) || S.favs.length ? 'Yours & popular' : l}</button>`)}</div>
     <div class="card list">${list.map(m => row(m, d))}</div><button class="btn line wide" data-do="own">${icon('plus')}Make your own activity</button>`;
 }
 const show = d => { const b = $('#res'); if (b) { b.innerHTML = found(d); animate(b); } };
-const added = (d, m) => { d.open = d.items.push(entry(m)) - 1; keep(d); };
+// d.add: something other than the log is asking for an activity
+const added = (d, m) => { if (d.add) return d.add(m); d.open = d.items.push(entry(m)) - 1; keep(d); };
 const finishPick = ({ d, first }) => { if (first) replace('log', { d }); else back(); };
 screens.pick = {
   view({ d }) {
     q = ''; if (cat === 'mine' && !S.myMoves.length) cat = '';
-    return html`${bar(d.items.length ? 'Add to workout' : 'What did you do?')}<div class="scroll"><div class="col"><form class="find">${icon('search')}<input class="in" type="search" name="q" placeholder="Search walking, squats, tennis…" aria-label="Search activities and exercises" autocomplete="off" autocorrect="off" enterkeyhint="search"></form><div id="res" class="stack">${found(d)}</div></div></div><div class="foot" id="more" ${d.items.length ? '' : 'hidden'}><button class="btn fill wide" data-do="done">Done · ${plural(d.items.length, 'activity', 'activities')}</button></div>`;
+    return html`${bar(d.title ?? (d.items.length ? 'Add to workout' : 'What did you do?'))}<div class="scroll"><div class="col"><form class="find">${icon('search')}<input class="in" type="search" name="q" placeholder="${d.add ? 'Search thrusters, rowing, burpees…' : 'Search walking, squats, tennis…'}" aria-label="Search activities and exercises" autocomplete="off" autocorrect="off" enterkeyhint="search"></form><div id="res" class="stack">${found(d)}</div></div></div><div class="foot" id="more" ${d.items.length ? '' : 'hidden'}><button class="btn fill wide" data-do="done">Done · ${plural(d.items.length, 'activity', 'activities')}</button></div>`;
   },
   leave: () => { q = ''; },
   on: { 'input:q': (el, { d }) => { q = el.value.slice(0, 60); show(d); } },
@@ -133,7 +136,7 @@ const askKcal = (now, auto, what) => sheet('Your own number', html`<form class="
 });
 
 // the editor
-const box = (label, f, v, k, o = {}) => html`<div class="f">${label}<span class="inbox ${o.unit ? 'has' : ''}"><input class="in" name="v" data-f="${f}" data-k="${k}" data-i="${o.i ?? ''}" inputmode="${o.mode ?? 'decimal'}" value="${v || ''}" placeholder="${o.ph ?? ''}" maxlength="7" autocomplete="off" aria-label="${o.say ?? label}${o.unit ? `, ${o.unit}` : ''}">${o.unit ? o.flip ? html`<button type="button" class="unit" data-do="unit" aria-label="${o.unit === 'lb' ? 'Pounds. Change to kilograms' : 'Kilograms. Change to pounds'}">${o.unit}${icon('swap')}</button>` : html`<span class="unit">${o.unit}</span>` : ''}</span></div>`;
+export const box = (label, f, v, k, o = {}) => html`<div class="f">${label}<span class="inbox ${o.unit ? 'has' : ''}"><input class="in" name="v" data-f="${f}" data-k="${k}" data-i="${o.i ?? ''}" inputmode="${o.mode ?? 'decimal'}" value="${v || ''}" placeholder="${o.ph ?? ''}" maxlength="7" autocomplete="off" aria-label="${o.say ?? label}${o.unit ? `, ${o.unit}` : ''}">${o.unit ? o.flip ? html`<button type="button" class="unit" data-do="unit" aria-label="${o.unit === 'lb' ? 'Pounds. Change to kilograms' : 'Kilograms. Change to pounds'}">${o.unit}${icon('swap')}</button>` : html`<span class="unit">${o.unit}</span>` : ''}</span></div>`;
 const hms = (secs, k, f = '') => html`<div class="three">${box('Hours', f + 'h', Math.floor(secs / 3600), k, { mode: 'numeric', ph: '0' })}${box('Minutes', f + 'min', Math.floor(secs % 3600 / 60), k, { mode: 'numeric', ph: '0' })}${box('Seconds', f + 'sec', Math.round(secs % 60), k, { mode: 'numeric', ph: '0' })}</div>`;
 const uniform = e => e.sets.every(s => s.r === e.sets[0].r && s.kg === e.sets[0].kg && s.s === e.sets[0].s);
 
@@ -274,18 +277,18 @@ screens.past = {
     const u = units(), v = volume(h.items), again = h.log || workout(h.workout);
     return html`${bar(h.name, html`<button class="icon" data-do="share" aria-label="Share">${icon('share')}</button>`)}<div class="scroll"><div class="col"><p class="muted">${fmtDay(h.day, { weekday: 'long', day: 'numeric', month: 'long' })}, ${clock(h.time)}${h.completed ? '' : ' · ended early'}</p>
       <section class="card row stats"><div class="stat"><span class="num">${h.secs ? Math.max(1, Math.round(h.secs / 60)) : '–'}</span><span class="small">minutes</span></div><div class="stat"><span class="num burnt">${h.kcal ? kcalText(h).replace(' kcal', '') : '–'}</span><span class="small">kcal${h.own ? ', your number' : ', estimate'}</span></div>${v ? html`<div class="stat"><span class="num">${int(toLoad(v, u))}</span><span class="small">${u.load} lifted</span></div>` : html`<div class="stat"><span class="num">${h.n}</span><span class="small">${h.log ? h.n === 1 ? 'activity' : 'activities' : h.n === 1 ? 'exercise' : 'exercises'}</span></div>`}</section>
-      ${h.items?.length ? html`<div class="card list">${h.items.map(e => { const m = move(e.id), pace = paceText(e, m, u); return html`<div class="li">${tile(m)}<span class="grow"><span class="strong">${e.name}</span><br><span class="small muted">${[entryText(e, u, m), pace, e.eff != null && EFFORT[e.eff] ? `${EFFORT[e.eff].toLowerCase()} effort` : ''].filter(Boolean).join(' · ')}</span>${e.note ? html`<br><span class="small">“${e.note}”</span>` : ''}</span><span>${e.kcal ? `${e.own ? '' : '~'}${int(e.kcal)}` : ''}</span></div>`; })}</div>` : ''}
+      ${h.wod ? scoreCard(h) : ''}${h.items?.length ? html`<div class="card list">${h.items.map(e => { const m = move(e.id), pace = paceText(e, m, u); return html`<div class="li">${tile(m)}<span class="grow"><span class="strong">${e.name}</span><br><span class="small muted">${[entryText(e, u, m), pace, e.eff != null && EFFORT[e.eff] ? `${EFFORT[e.eff].toLowerCase()} effort` : ''].filter(Boolean).join(' · ')}</span>${e.note ? html`<br><span class="small">“${e.note}”</span>` : ''}</span><span>${e.kcal ? `${e.own ? '' : '~'}${int(e.kcal)}` : ''}</span></div>`; })}</div>` : ''}
       ${h.gear?.length ? html`<p>With ${gearText(h.gear, u)}.</p>` : ''}${h.feel ? html`<p>It felt ${FEEL[h.feel].toLowerCase()}.</p>` : ''}${h.note ? html`<p class="card">${h.note}</p>` : ''}
       ${again ? html`<button class="btn fill wide" data-do="again">${icon('repeat')}Do it again</button>` : ''}
-      ${again ? html`<button class="btn line wide" data-do="code">${icon('qr')}Share your workout</button>` : ''}
-      ${h.log ? html`<button class="btn line wide" data-do="edit">${icon('edit')}Edit</button>` : html`<div class="row gap8 wrap"><button class="btn line sm grow" data-do="gear">${icon('plus')}${h.gear?.length ? 'Change gear' : 'I wore extra weight'}</button><button class="btn line sm grow" data-do="own">${icon('flame')}My own calories</button></div>`}
+      ${again && !h.wod ? html`<button class="btn line wide" data-do="code">${icon('qr')}Share your workout</button>` : ''}
+      ${h.log ? html`<button class="btn line wide" data-do="edit">${icon('edit')}${h.wod ? 'Change the score' : 'Edit'}</button>` : ''}${h.log && !h.wod ? '' : html`<div class="row gap8 wrap"><button class="btn line sm grow" data-do="gear">${icon('plus')}${h.gear?.length ? 'Change gear' : 'I wore extra weight'}</button><button class="btn line sm grow" data-do="own">${icon('flame')}My own calories</button></div>`}
       <button class="btn danger wide" data-do="del">${icon('trash')}Delete</button></div></div>`;
   },
   do: {
-    again(_, { id }) { const h = S.history.find(x => x.id === id); if (h.log) logAgain(h); else startAgain(h.workout); },
+    again(_, { id }) { const h = S.history.find(x => x.id === id); if (hasWod(h)) go('wod', { id: h.wod.id }); else if (h.log) logAgain(h); else startAgain(h.workout); },
     share(_, { id }) { share({ text: `${shareText(S.history.find(x => x.id === id))} 💪` }); },
     code(_, { id }) { const h = S.history.find(x => x.id === id); shareWorkout(h.log ? { kind: 'log', name: h.named ? h.name : '', items: h.items } : workout(h.workout)); },
-    edit(_, { id }) { const h = S.history.find(x => x.id === id); go('log', { d: { ...blank(), ...structuredClone(h), name: h.named ? h.name : '', note: h.note ?? '', items: h.items.map(reopen), total: h.total ?? 0, own: h.own ?? 0, open: h.items.length === 1 ? 0 : -1 } }); },
+    async edit(_, { id }) { const h = S.history.find(x => x.id === id); if (h.wod) { if (await editScore(h) === 'del') back(); return; } go('log', { d: { ...blank(), ...structuredClone(h), name: h.named ? h.name : '', note: h.note ?? '', items: h.items.map(reopen), total: h.total ?? 0, own: h.own ?? 0, open: h.items.length === 1 ? 0 : -1 } }); },
     async gear(_, { id }) { const h = S.history.find(x => x.id === id); if (await wearing(h)) refresh(); },
     async own(_, { id }) { const h = S.history.find(x => x.id === id), v = await askKcal(h.own, h.auto ?? h.kcal, 'this workout'); if (v == null) return; h.auto ??= h.kcal; h.own = v; h.kcal = v || worked(h); save(); refresh(); },
     del(_, { id }) { const h = S.history.find(x => x.id === id), old = S.history; S.history = old.filter(x => x !== h); save(); back(); toast('Workout deleted', 'Undo', () => { S.history = [...S.history, h].sort((a, b) => a.id - b.id); save(); refresh(); }); },
@@ -303,19 +306,19 @@ export async function wearing(h) {
   for (const g of r) S.lastGear[g.g] = g.kg;
   save(); return true;
 }
-export const shareText = h => { const u = units(); return `${h.name}${h.secs ? `, ${timeText(Math.max(60, Math.round(h.secs / 60) * 60))}` : ''}${h.items?.length > 1 ? `: ${h.items.map(e => `${e.name}${setsText(e.sets, u) ? ` ${setsText(e.sets, u)}` : ''}`).join(', ')}` : ''}`; };
+export const shareText = h => { const u = units(); return `${h.name}${h.wod ? `: ${scoreText(h.wod)}` : h.secs ? `, ${timeText(Math.max(60, Math.round(h.secs / 60) * 60))}` : ''}${h.items?.length > 1 ? `: ${h.items.map(e => `${e.name}${setsText(e.sets, u) ? ` ${setsText(e.sets, u)}` : ''}`).join(', ')}` : ''}`; };
 
 // the + menu
 useAdd(async () => {
   const d = S.draft?.items.length ? S.draft : null, act = (v, ic, t, s = '') => html`<button class="pick" data-do="a" data-v="${v}">${icon(ic)}<span class="grow"><span class="strong">${t}</span>${s ? html`<br><span class="small muted">${s}</span>` : ''}</span></button>`;
-  const a = await sheet('Add to your log', html`<button class="btn sand big wide" data-do="a" data-v="log">${icon('move')}${d ? 'Go on with your workout' : 'Log a workout'}</button>
+  const a = await sheet('Add to your log', html`<button class="btn sand big wide" data-do="a" data-v="log">${icon('move')}${d ? 'Go on with your workout' : 'Log a workout'}</button>${act('wod', 'clock', 'Timed workout', 'Stopwatch and high scores')}
     <div class="chips slide">${usuals(6).map(m => html`<button class="chip" data-do="a" data-v="quick" data-id="${m.id}">${m.icon ? `${m.icon} ` : ''}${m.name}</button>`)}</div>
     ${act('code', 'qr', 'Scan a workout', 'From the code on a friend’s phone')}
     <div class="two"><label class="pick" style="cursor:pointer">${icon('camera')}<span class="strong">Food photo</span><input class="sr" type="file" accept="image/*" capture="environment" name="photo"></label>${act('search', 'search', 'Search food')}${act('scan', 'barcode', 'Barcode')}${act('type', 'edit', 'Type food')}${act('weight', 'scale', 'Weight')}${act('water', 'drop', 'Glass of water', plural(S.water[dayStr()] ?? 0, 'today', 'today'))}</div>`, {
     a: (b, c) => c({ do: b.dataset.v, id: b.dataset.id }), 'change:photo': (el, c) => { const f = el.files?.[0]; if (f) c({ do: 'photo', f }); },
   });
   if (!a) return;
-  if (a.do === 'log') startLog(); else if (a.do === 'quick') startLog(a.id); else if (a.do === 'code') go('scancode'); else if (a.do === 'weight') weightSheet();
+  if (a.do === 'log') startLog(); else if (a.do === 'wod') openTimed(); else if (a.do === 'quick') startLog(a.id); else if (a.do === 'code') go('scancode'); else if (a.do === 'weight') weightSheet();
   else if (a.do === 'water') { const t = dayStr(), n = clamp((S.water[t] ?? 0) + 1, 0, 30); S.water[t] = n; save(); refresh(); toast(`${plural(n, 'glass', 'glasses')} of water today`, 'Undo', () => { S.water[t] = n - 1; save(); refresh(); }); }
   else foodFrom(a.do, a.f);
 });

@@ -15,6 +15,7 @@ const SIGNS = '0123456789&’,.+/():\'!?%×°#“”"–…'; // only add at the
 const BLOCKS = ['', 'Warm-up', 'Cool-down', 'Main circuit', 'Intervals', 'Steady round', 'Mobility', 'Arms finisher', 'Chest finisher', 'Back finisher', 'Core finisher', 'Legs finisher', 'Glutes finisher']; // same here
 const PICTURE = /^\p{Extended_Pictographic}[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Mn}\u200d]*$/u;
 const TRACKS = ['t', 'd', 's'], LIMIT = { items: 40, sets: 30, blocks: 12, steps: 500, digits: 6000 };
+const TIMING = 1; // what follows a guided workout: for each block, whether its clock is fixed and the rest after it
 const SETS = 1, SECS = 2, DIST = 4, GEARED = 8, MINE = 16, KNOWN_FLAGS = 31;
 
 /** Why a code can't be used: other (not one of ours), part (damaged or cut off), newer (needs an update). */
@@ -38,6 +39,7 @@ function writer() {
 function reader(d) {
   let at = 0;
   const r = {
+    more: () => at < d.length,
     get() { if (at >= d.length) throw new Stop('part'); return d[at++]; },
     int(max = 1e6) { let v = 0, k = 1; for (let i = 0; ; i++) { if (i > 7) throw new Stop('part'); const x = r.get(); v += x % 16 * k; k *= 16; if (x < 16) return Math.min(v, max); } },
     /** A count of things that follow. More than the limit means the code isn't right. */
@@ -74,6 +76,8 @@ function writeGuided(w, x) {
     w.int(b.rounds); w.int(b.rest); w.int(b.roundRest ?? 0); w.int(b.items.length);
     for (const i of b.items) { w.text(i.ex); w.int((i.secs || i.reps) * 2 + (i.secs ? 1 : 0)); }
   }
+  // came later, so it's at the end, where the first version ignores it
+  if (x.blocks.some(b => b.fixed || b.after != null)) { w.put(TIMING); for (const b of x.blocks) { w.put((b.fixed ? 1 : 0) + (b.after != null ? 2 : 0)); if (b.after != null) w.int(b.after); } }
 }
 function writeLog(w, x, loads) {
   const weigh = kg => w.int(loads ? (kg || 0) * 100 : 0);
@@ -100,7 +104,7 @@ export function pack(x, { loads = true } = {}) {
 }
 
 function readGuided(r, name) {
-  const blocks = []; let steps = 0;
+  const all = [], breaks = []; let steps = 0;
   for (let n = r.count(LIMIT.blocks); n > 0; n--) {
     const k = r.int(), b = { name: k ? BLOCKS[k] : r.text(40) || 'Exercises', rounds: between(r.int(), 1, 20), rest: r.int(600) }, rr = r.int(600); if (!b.name) throw new Stop('newer');
     if (b.rounds > 1 && rr) b.roundRest = rr;
@@ -108,8 +112,10 @@ function readGuided(r, name) {
       const ex = r.text(30), v = r.int(Infinity), timed = v % 2 === 1, a = Math.floor(v / 2); if (!Object.hasOwn(EX, ex)) throw new Stop('newer');
       return { ex, ...(timed ? { secs: between(a, 5, 3600) } : { reps: between(a, 1, 500) }) };
     });
-    steps += b.rounds * b.items.length; if (b.items.length) blocks.push(b);
+    steps += b.rounds * b.items.length; all.push(b); breaks.push(rr);
   }
+  if (r.more() && r.get() === TIMING) all.forEach((b, i) => { const k = r.get(); if (k & 1) { b.fixed = true; if (breaks[i]) b.roundRest = breaks[i]; } if (k & 2) b.after = r.int(600); });
+  const blocks = all.filter(b => b.items.length);
   if (!blocks.length || steps > LIMIT.steps) throw new Stop('part');
   const w = { kind: 'guided', name: name || 'Workout', blocks }; return { ...w, focus: describe(w) };
 }

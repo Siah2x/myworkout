@@ -4,12 +4,12 @@ import { pack, readCode, linkFor, idFor } from './share-code.js';
 import { makeQR } from './qr.js';
 import { readQR, scanQR } from './qr-read.js';
 import { EX } from './exercises.js';
-import { planSteps, targetText, LIMITS } from './planner.js';
+import { planSteps, targetText, has, LIMITS } from './planner.js';
 import { EFFORT, move, totals, entryText, timeText, autoName } from './moves.js';
 import { dayStr } from './dates.js';
 import { screens, go, back, refresh, replace, bar, tab, top } from './nav.js';
 import { $, html, raw, icon, fig, glass, sheet, toast, int, plural, share } from './ui.js';
-import { mins, count, mainEx, expect, guideRow } from './workouts.js';
+import { mins, count, mainEx, expect, guideRow, restText } from './workouts.js';
 import { logAgain, tile } from './log.js';
 import { installSteps, installed, IOS, MAC } from './settings.js';
 import { playing } from './player.js';
@@ -29,16 +29,17 @@ function facts(w) {
   const t = totals(w, kgOn(dayStr())); return dots([plural(w.items.length, 'activity', 'activities'), t.secs ? `${t.guess ? 'about ' : ''}${timeText(Math.max(60, Math.round(t.secs / 60) * 60))}` : '', t.kcal ? `~${int(t.kcal)} kcal` : '']);
 }
 const names = ids => { const l = ids.map(id => EX[id].name.toLowerCase()); return l.length > 4 ? `${l.slice(0, 3).join(', ')} and ${l.length - 3} more` : [l.slice(0, -1).join(', '), l.at(-1)].filter(Boolean).join(' and '); };
+const NEED = { db: 'dumbbells, or filled water bottles,', kb: 'a kettlebell', band: 'a resistance band', pull: 'a pull-up bar', box: 'a bench or sturdy box', rope: 'a jump rope', bb: 'a barbell and rack', bench: 'a bench', machine: 'gym machines', cable: 'a cable machine' };
 /** Things to know first: moves they go easy on, gear they don't have, activities that are new to them. */
 function heads(w) {
-  const ids = [...new Set(w.kind === 'guided' ? w.blocks.flatMap(b => b.items.map(i => i.ex)) : w.items.map(e => move(e.id)?.ex).filter(Boolean))], out = [], own = w.kind === 'log' ? w.items.filter(e => e.mine && !mineLike(e.mine)).map(e => `“${e.name}”`) : [];
-  const db = ids.filter(id => EX[id].meta.db); if (db.length && !S.prefs.db) out.push(`You need dumbbells, or filled water bottles, for ${names(db)}.`);
+  const ids = [...new Set(w.kind === 'guided' ? w.blocks.flatMap(b => b.items.map(i => i.ex)) : w.items.map(e => e.id).filter(id => Object.hasOwn(EX, id)))], out = [], own = w.kind === 'log' ? w.items.filter(e => e.mine && !mineLike(e.mine)).map(e => `“${e.name}”`) : [];
+  for (const k in NEED) { const l = ids.filter(id => EX[id].meta.gear.includes(k)); if (l.length && !has(k, S.prefs)) out.push(`You need ${NEED[k]} for ${names(l)}.`); }
   for (const k of S.prefs.avoid) { const l = ids.filter(id => EX[id].meta.no.includes(k)); if (l.length) out.push(`You chose “${LIMITS[k]}”, and this has ${names(l)}.`); }
   return html`${out.length ? html`<section class="note stack gap8"><h3>Before you start</h3>${out.map(t => html`<p>${t}</p>`)}${w.kind === 'guided' ? html`<p class="small">You can swap an exercise once the workout is added.</p>` : ''}</section>` : ''}${own.length ? html`<p class="small muted">${[...new Set(own)].join(', ')} ${own.length > 1 ? 'are your friend’s own activities. They’re' : 'is your friend’s own activity. It’s'} added to yours when you log this.</p>` : ''}`;
 }
 const hero = w => { const ex = w.kind === 'guided' ? mainEx(w) : w.items.map(e => move(e.id)?.ex).find(Boolean); return html`<section class="today"><div class="row top"><div class="grow stack tight"><p class="kick">From a friend</p><h2>${w.name}</h2>${w.focus ? html`<p class="small">${w.focus}</p>` : ''}<p class="strong">${facts(w)}</p></div>${ex ? html`<div class="fig-box">${fig(ex)}</div>` : ''}</div></section>`; };
 function rows(w) {
-  if (w.kind === 'guided') { const steps = planSteps(w, 1, 0).filter(s => s.ex && s.round === 1); let at = 0; return html`${w.blocks.map(b => html`<div class="row between base"><h2>${b.name}</h2><span class="small muted">${b.rounds > 1 ? `${b.rounds} rounds · ` : ''}${b.rest} s rest</span></div><div class="card list">${steps.slice(at, at += b.items.length).map(s => html`<div class="li"><span class="tile" aria-hidden="true">${fig(s.ex, true)}</span><span class="grow strong">${EX[s.ex].name}</span><span>${targetText(s)}</span></div>`)}</div>`)}`; }
+  if (w.kind === 'guided') { const steps = planSteps(w, 1, 0).filter(s => s.ex && s.round === 1); let at = 0; return html`${w.blocks.map(b => html`<div class="row between base"><h2>${b.name}</h2><span class="small muted">${restText(b)}</span></div><div class="card list">${steps.slice(at, at += b.items.length).map(s => html`<div class="li"><span class="tile" aria-hidden="true">${fig(s.ex, true)}</span><span class="grow strong">${EX[s.ex].name}</span><span>${targetText(s)}</span></div>`)}</div>`)}`; }
   const u = units(); return html`<div class="card list">${w.items.map(e => { const m = move(e.id); return html`<div class="li">${tile(m ?? e.mine)}<span class="grow"><span class="strong">${e.name}</span><br><span class="small muted">${[entryText(e, u, m), `${EFFORT[e.eff ?? 1].toLowerCase()} effort`].filter(Boolean).join(' · ')}</span></span></div>`; })}</div>`;
 }
 

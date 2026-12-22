@@ -1,15 +1,23 @@
 <!DOCTYPE html><html><head><meta charset="utf-8"><title>Pose check</title>
-<style>body{margin:0;font:11px -apple-system,sans-serif;background:#f1f2f6}#g{display:grid;grid-template-columns:repeat(8,1fr);gap:3px;padding:3px}canvas{width:100%;aspect-ratio:1.45;display:block;background:#fff}div.b{outline:2px solid #2340e6}</style></head>
+<!-- Every figure at several moments. Open through the preview server:
+  tools/poses.html#bench,deadlift   only these, or #gear:kb, #pat:cardio, #new (everything after the first 57)
+  ?n=8 moments  ?dark  ?small list icons as well  ?live moving -->
+<style>body{margin:0;font:12px -apple-system,sans-serif;background:#dfe5e3;color:#0f2220}#g{display:grid;gap:4px;padding:4px}.x{display:grid;gap:3px;background:#fff;padding:3px 5px;break-inside:avoid}.x canvas{width:100%;aspect-ratio:var(--r,1.15);display:block}.dark{background:#081312}.dark .x{background:#12211f;color:#e8f1ee}.x b{grid-column:1/-1}.x canvas.s{width:46px;height:46px;aspect-ratio:1;background:rgba(120,140,135,.15);border-radius:13px}</style></head>
 <body><div id="g"></div><script type="module">
 import { EXERCISES } from '../docs/js/exercises.js';
-import { draw, interp, LIGHT } from '../docs/js/rig.js';
-const only = location.hash.slice(1).split(',').filter(Boolean), g = document.getElementById('g');
-for (const ex of EXERCISES) {
-  if (only.length && !only.includes(ex.id)) continue;
-  const n = ex.seg.length, shots = [[ex.keys[ex.seg[n - 1].to], 'start']];
-  ex.seg.forEach((s, j) => { const A = ex.keys[ex.seg[(j - 1 + n) % n].to], B = ex.keys[s.to]; if (A !== B) { shots.push([interp(A, B, .5, ex, s.hop), 'mid ' + (s.cue || j)]); shots.push([B, 'end ' + (s.cue || j)]); } });
-  shots.slice(0, 4).forEach(([P, lab]) => { const w = document.createElement('div'), c = document.createElement('canvas'); w.textContent = ex.id + ' · ' + lab; w.append(c); g.append(w); draw(c, ex, P, LIGHT); });
-  for (let i = shots.length; i < 4; i++) g.append(document.createElement('div'));
-}
+import { draw, poseAt, stillPose, cycle, LIGHT, DARK } from '../docs/js/rig.js';
+const q = new URLSearchParams(location.search), want = decodeURIComponent(location.hash.slice(1)).split(',').filter(Boolean), g = document.getElementById('g');
+const n = Number(q.get('n')) || 6, cols = Number(q.get('cols')) || 2, col = q.has('dark') ? DARK : LIGHT, live = [];
+if (q.has('dark')) document.body.className = 'dark';
+g.style.gridTemplateColumns = `repeat(${cols}, 1fr)`; g.style.setProperty('--r', q.get('r') || 1.15);
+const match = (x, i, w) => w === 'all' || w === x.id || w === 'new' && i >= 57 || w.startsWith('gear:') && x.meta.gear.includes(w.slice(5)) || w.startsWith('pat:') && x.meta.pat === w.slice(4) || /^\d+-\d+$/.test(w) && i >= Number(w.split('-')[0]) && i < Number(w.split('-')[1]);
+EXERCISES.forEach((ex, i) => {
+  if (want.length && !want.some(w => match(ex, i, w))) return;
+  const box = document.createElement('div'), c = cycle(ex, ex.tempo); box.className = 'x'; box.style.gridTemplateColumns = q.has('small') ? `46px repeat(${n}, 1fr)` : `repeat(${n}, 1fr)`;
+  box.innerHTML = `<b></b>`; box.firstChild.textContent = `${ex.name}  (${ex.id})`; g.append(box);
+  if (q.has('small')) { const s = document.createElement('canvas'); s.className = 's'; box.append(s); draw(s, ex, stillPose(ex), col, false); }
+  for (let k = 0; k < n; k++) { const cv = document.createElement('canvas'); box.append(cv); draw(cv, ex, poseAt(ex, ex.tempo, c * k / n), col); if (q.has('live')) live.push([cv, ex, c * k / n]); }
+});
+if (live.length) { const go = t => { for (const [cv, ex, o] of live) draw(cv, ex, poseAt(ex, ex.tempo, t / 1000 + o), col); requestAnimationFrame(go); }; requestAnimationFrame(go); }
 document.title = 'ready';
 </script></body></html>

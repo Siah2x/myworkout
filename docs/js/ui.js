@@ -38,7 +38,9 @@ export const useTempo = f => { tempoFor = f; };
 export function animate(root) {
   const all = [...root.querySelectorAll('canvas[data-ex]')], live = all.filter(c => !('still' in c.dataset) && !calm.matches);
   const paint = (c, t) => { const ex = EX[c.dataset.ex]; draw(c, ex, t == null ? stillPose(ex) : poseAt(ex, tempoFor(ex.id), t), figColors(c), !('still' in c.dataset)); };
-  requestAnimationFrame(() => all.forEach(c => paint(c)));
+  // still ones further down a long list are drawn when they come near
+  const near = new IntersectionObserver(l => { for (const e of l) if (e.isIntersecting) { near.unobserve(e.target); paint(e.target); } }, { rootMargin: '500px' });
+  for (const c of all) if ('still' in c.dataset) near.observe(c); else requestAnimationFrame(() => paint(c));
   if (!live.length) return;
   const t0 = performance.now();
   const loop = now => { const on = live.filter(c => c.isConnected); if (!on.length) return; if (!document.hidden) on.forEach(c => paint(c, Math.max(0, now - t0) / 1000)); requestAnimationFrame(loop); };

@@ -7,6 +7,7 @@ import { weightTrend, fmtKg, kgToLb, lbToKg } from './body.js';
 import { screens, go, refresh, tab } from './nav.js';
 import { $, html, icon, sheet, toast, int, num, plural, confirmSheet, share } from './ui.js';
 import { getPhoto, putPhoto, clearPhotos } from './photos.js';
+import { stopClock } from './timed.js';
 
 const us = () => S.you.units === 'us', wv = kg => us() ? kgToLb(kg) : kg, wu = () => us() ? 'lb' : 'kg';
 const nice = (span, n) => { const r = span / n, m = 10 ** Math.floor(Math.log10(r)); return [1, 2, 2.5, 5, 10].map(k => k * m).find(k => k >= r); };
@@ -88,5 +89,6 @@ export async function restore(file) {
   if (!await confirmSheet('Restore this backup?', `From ${fmtDay(String(d.saved).slice(0, 10))}: ${plural(d.data.history.length, 'workout')} and ${plural(d.data.meals.length, 'meal')}. It replaces everything in the app now.`, 'Replace and restore')) return;
   await clearPhotos().catch(() => {}); let lost = 0;
   for (const [id, p] of Object.entries(d.photos ?? {})) try { await putPhoto(Number(id), { full: un64(p.full), thumb: un64(p.thumb) }); } catch { lost++; }
+  if (d.data.clock?.on) d.data.clock = stopClock(d.data.clock, 0, Date.parse(d.saved) || 0); // a stopwatch that was running stops at the time of the backup
   replaceAll(d.data); tab('home'); toast(lost ? `Restored, but ${plural(lost, 'photo')} didn’t fit.` : 'Restored');
 }

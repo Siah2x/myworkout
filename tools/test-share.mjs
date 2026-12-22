@@ -2,7 +2,7 @@
 import { pack, unpack, readCode, linkFor, idFor, badShared, PAGE } from '../docs/js/share-code.js';
 import { makeQR } from '../docs/js/qr.js';
 import { readQR } from '../docs/js/qr-read.js';
-import { makePlan, minutesOf, GOALS } from '../docs/js/planner.js';
+import { makePlan, minutesOf, GOALS, GUIDES, guide } from '../docs/js/planner.js';
 import { allMoves, move, GEAR, useMine, totals, autoName } from '../docs/js/moves.js';
 import { EX, EXERCISES } from '../docs/js/exercises.js';
 let bad = 0, n = 0; const ok = (what, x, extra = '') => { n++; if (!x) { bad++; if (bad < 40) console.log('PROBLEM', what, extra); } }, same = (what, a, b, extra) => ok(what, JSON.stringify(a) === JSON.stringify(b), extra ?? `${JSON.stringify(a)}\n   not ${JSON.stringify(b)}`);
@@ -19,6 +19,12 @@ for (const g of plans) {
   most = Math.max(most, makeQR(linkFor(pack({ ...g, kind: 'guided' })), { max: 13 })?.v ?? 99);
 }
 ok('guided codes stay easy to scan', most <= 10, most);
+let big = 0; for (const { id } of GUIDES) for (const exp of [1, 2, 3]) {
+  const g = guide(id, { exp, avoid: [], db: true, gear: ['kb', 'band', 'pull', 'box', 'rope'] }), text = pack({ ...g, kind: 'guided' }), { w } = unpack(text);
+  for (const lv of [.7, 1, 1.4]) ok('guided types keep their clock', Math.abs(minutesOf(w, lv) - minutesOf(g, lv)) < .01, `${id} ${exp} ${lv}: ${minutesOf(w, lv)} not ${minutesOf(g, lv)}`);
+  same('and can be shared on', pack(w), text); big = Math.max(big, makeQR(linkFor(text), { max: 13 })?.v ?? 99);
+}
+ok('guided types fit in a code', big <= 13, big);
 for (const x of EXERCISES) same('every exercise', unpack(pack({ kind: 'guided', name: 'x', blocks: [{ name: 'Own block', rounds: 2, rest: 7, roundRest: 33, items: [{ ex: x.id, secs: 45 }, { ex: x.id, reps: 12 }] }] })).w.blocks, [{ name: 'Own block', rounds: 2, rest: 7, roundRest: 33, items: [{ ex: x.id, secs: 45 }, { ex: x.id, reps: 12 }] }]);
 
 // logged workouts too
@@ -101,8 +107,9 @@ function photo(q, { px = 6, yaw = 0, pitch = 0, roll = 0, soft = 1, noise = 6, l
     const X = (x + i * soft * 2 - W / 2) / f, Y = (y + j * soft * 2 - W / 2) / f, A = p - X * g, B = r - X * h, C = s - Y * g, F = t - Y * h, z = A * F - B * C, u = (X * D * F - B * Y * D) / z, v = (A * Y * D - C * X * D) / z, m = Math.max(Math.abs(u), Math.abs(v)); l += m < half ? q.dark(Math.floor(u + half), Math.floor(v + half)) ? lo : hi : m < half + 5 ? hi : 90; } light[y * W + x] = l / 4; }
   for (let i = 0; i < W * W; i++) { data[i * 4] = data[i * 4 + 1] = data[i * 4 + 2] = light[i] * (1 + slope * (i % W / W - .5)) + (rnd() + rnd() + rnd() - 1.5) * 2 * noise; data[i * 4 + 3] = 255; } return { data, width: W, height: W };
 }
+// A hand is never quite still, so each code gets up to five frames, under a second of camera.
 const VIEWS = { straight: {}, small: { px: 3.2, soft: .8 }, turned: { roll: 33 }, 'upside down': { roll: 178 }, 'from the side': { yaw: 30 }, 'from below': { pitch: -30, roll: 10 }, dim: { lo: 12, hi: 60 }, grainy: { noise: 22 }, soft: { px: 7, soft: 2 }, shadow: { slope: 1 } }, line = [];
-for (const [name, view] of Object.entries(VIEWS)) { let got = 0; const l = [plans[3], plans[40], plans[90]].map(g => linkFor(pack({ ...g, kind: 'guided' }))).concat(linkFor(pack(logs[5]))); for (const t of l) if (readQR(photo(makeQR(t, { max: 13 }), view)) === t) got++; line.push(`${name} ${got}/${l.length}`); ok(`camera view, ${name}`, got === l.length, got); }
+for (const [name, view] of Object.entries(VIEWS)) { let got = 0; const l = [plans[3], plans[40], plans[90]].map(g => linkFor(pack({ ...g, kind: 'guided' }))).concat(linkFor(pack(logs[5]))); for (const t of l) { const q = makeQR(t, { max: 13 }); if ([0, 1, -1.5, 2, -3].some(d => readQR(photo(q, { ...view, pitch: (view.pitch ?? 0) + d, yaw: (view.yaw ?? 0) + d / 2 })) === t)) got++; } line.push(`${name} ${got}/${l.length}`); ok(`camera view, ${name}`, got === l.length, got); }
 let ghosts = 0; for (let k = 0; k < 12; k++) { const w = 500, data = new Uint8ClampedArray(w * w * 4), s = int(2, 14); const cell = Array.from({ length: 63001 }, () => rnd() < .5 ? 40 : 210); for (let i = 0; i < w * w; i++) { data.fill(cell[(Math.floor(i / w / s) * 251 + Math.floor(i % w / s)) % 63001] + rnd() * 20, i * 4, i * 4 + 3); data[i * 4 + 3] = 255; } if (readQR({ data, width: w, height: w }) != null) ghosts++; } ok('nothing read from random squares', !ghosts, ghosts);
 console.log(line.join(', '));
 console.log(`${plans.length} guided and ${logs.length} logged workouts, largest guided code ${most * 4 + 17} squares, ${n} checks, ${bad} problems`);

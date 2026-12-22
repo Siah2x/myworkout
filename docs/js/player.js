@@ -12,7 +12,7 @@ import { wearing } from './log.js';
 
 // sound
 let ac;
-const sound = {
+export const sound = {
   unlock() {
     try { if (navigator.audioSession) navigator.audioSession.type = 'transient'; } catch { /* older iOS */ }
     try { ac ??= new (window.AudioContext || window.webkitAudioContext)(); ac.resume?.(); } catch { /* no audio */ }
@@ -60,11 +60,11 @@ function tick(dt) {
   const s = E.steps[E.i], d = secs(), left = Math.ceil(d - E.t);
   E.met += dt * (s.ex ? EX[s.ex].meta.met : 2.5);
   if ((s.rest != null || s.secs) && left >= 1 && left <= 3 && left !== E.sec) { E.sec = left; sound.beep(660, 110); }
-  if (s.ex && s.secs >= 30 && !E.half && E.t >= d / 2) { E.half = true; sound.say('Halfway'); }
+  if (s.ex && s.secs >= (EX[s.ex].sides ? 15 : 30) && !E.half && E.t >= d / 2) { E.half = true; sound.say(EX[s.ex].sides ? 'Switch sides' : 'Halfway'); }
   if (s.ex && s.reps) {
     const ph = phase(EX[s.ex], tempo(s.ex), E.t);
     if (ph.reps !== E.rep) {
-      if (E.rep >= 0 && ph.reps > E.rep && ph.reps <= s.reps) { sound.beep(520, 55, .14); if (ph.reps === s.reps) sound.say('Done'); else if (S.settings.countReps && ph.cycle / repsPerCycle(EX[s.ex]) >= 1.2) sound.say(String(ph.reps)); }
+      if (E.rep >= 0 && ph.reps > E.rep && ph.reps <= s.reps) { sound.beep(520, 55, .14); if (ph.reps === s.reps) sound.say('Done'); else if (EX[s.ex].sides && ph.reps === Math.round(s.reps / 2)) sound.say('Switch sides'); else if (S.settings.countReps && ph.cycle / repsPerCycle(EX[s.ex]) >= 1.2) sound.say(String(ph.reps)); }
       E.rep = ph.reps;
     }
   }
