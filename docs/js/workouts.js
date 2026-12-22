@@ -1,10 +1,9 @@
 // Today and Workouts tabs, previews, exercise library and plan builder.
-import { S, save, planned, planDone, levelOn, usual, setLevel, workout, allWorkouts, guided, doneDays, streak, onDay, dayBurn, dayTotal, weekStats, weekGoal, kgOn, units, newPlan, newExtras } from './store.js';
+import { S, save, planned, planDone, levelOn, usual, setLevel, workout, allWorkouts, guided, doneDays, streak, onDay, dayBurn, dayTotal, weekStats, weekGoal, kgOn, units, newPlan, newExtras, suggested } from './store.js';
 import { EX, EXERCISES } from './exercises.js';
 import { minutesOf, planSteps, stepSecs, targetText, tempoOf, paceOf, phaseOf, alternatives, GOALS, LEVELS, FOCUS, LIMITS } from './planner.js';
 import { cycle } from './rig.js';
 import { dayStr, addDays, monday, weekday, fmtDay, dayName, relDay, hhmm } from './dates.js';
-import { suggest } from './body.js';
 import { entryText, timeText } from './moves.js';
 import { coachNotes, dismiss, nameOf } from './coach.js';
 import { screens, go, refresh, replace, bar, tab } from './nav.js';
@@ -81,7 +80,7 @@ screens.home = {
     coach(b) {
       const a = b.dataset.act;
       if (a === 'stretch') go('preview', { id: 'x-stretch' }); else if (a === 'plan') go('plan'); else if (a === 'weigh') weightSheet(); else if (a === 'backup') backup(); else if (a === 'send') sendLog(); else if (a === 'log') startLog();
-      else if (a === 'retarget') { const s = suggest(S.you, S.goal); Object.assign(S.target, { kcal: s.kcal, protein: s.protein, kg: S.you.kg }); save(); refresh(); toast(`Target set to ${int(s.kcal)} kcal`); }
+      else if (a === 'retarget') { const s = suggested(); Object.assign(S.target, { kcal: s.kcal, protein: s.protein, kg: S.you.kg }); save(); refresh(); toast(`Target set to ${int(s.kcal)} kcal`); }
       else { if (a === 'harder') S.prefs.exp = Math.min(3, S.prefs.exp + 1); if (a === 'easier') S.prefs.exp = Math.max(1, S.prefs.exp - 1); newPlan(); go('planready'); }
     },
   },
@@ -217,7 +216,7 @@ screens.plan = {
     flip: b => prefHandlers(D.prefs, refresh).flip(b), day: b => prefHandlers(D.prefs, refresh).day(b), mins: b => prefHandlers(D.prefs, refresh).mins(b), db: () => prefHandlers(D.prefs, refresh).db(),
     make() {
       const changed = D.goal !== S.goal; S.goal = D.goal; S.prefs = D.prefs; newPlan();
-      if (changed && S.target.by === 'app') { const s = suggest(S.you, S.goal); if (s) Object.assign(S.target, { kcal: s.kcal, protein: s.protein, kg: S.you.kg }); save(); }
+      if (changed && S.target.by === 'app') { S.target.cut = null; const s = suggested(); if (s) Object.assign(S.target, { kcal: s.kcal, protein: s.protein, kg: S.you.kg }); save(); }
       replace('planready');
     },
   },

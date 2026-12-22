@@ -1,7 +1,7 @@
 // Coach notes: rules over the log, lowest rank shown first.
-import { S, planned, planDone, doneDays, dayTotal, mealsOn, workout, save } from './store.js';
+import { S, planned, planDone, doneDays, dayTotal, mealsOn, workout, save, suggested } from './store.js';
 import { dayStr, addDays, monday, weekday, daysBetween, fmtDay } from './dates.js';
-import { weightTrend, floorFor, fmtKg, suggest } from './body.js';
+import { weightTrend, floorFor, fmtKg } from './body.js';
 import { phaseOf, weekIndex } from './planner.js';
 import { int, plural } from './ui.js';
 
@@ -64,7 +64,7 @@ export function coachNotes(today = dayStr()) {
     else if (T.kcal && Math.abs(k - T.kcal) < T.kcal * .07) add(10, 'ontarget-' + week, 'Right on target', `You’re averaging ${int(k)} kcal, within a few percent of your ${int(T.kcal)}.`);
   }
   if (S.goal === 'fat' && slope != null && ws.length >= 4 && daysBetween(ws[0].date, ws.at(-1).date) >= 20 && Math.abs(slope) < .1) add(7, 'plateau-' + week, 'Weight holding steady', 'Flat for three weeks happens to everyone. Before changing anything, check the easy misses: cooking oil, drinks, sauces and weekend meals.');
-  if (T.by === 'app' && T.kg && kg && Math.abs(kg - T.kg) >= 3) { const s = suggest(S.you, S.goal); if (s && Math.abs(s.kcal - T.kcal) >= 50) add(6, 'retarget-' + Math.round(kg), 'Time to update your target', `You’ve gone from ${fmtKg(T.kg, S.you.units)} to ${fmtKg(kg, S.you.units)}. The suggested target is now ${int(s.kcal)} kcal (it was ${int(T.kcal)}).`, { act: 'retarget', label: `Use ${int(s.kcal)} kcal` }); }
+  if (T.by === 'app' && T.kg && kg && Math.abs(kg - T.kg) >= 3) { const s = suggested(); if (s && Math.abs(s.kcal - T.kcal) >= 50) add(6, 'retarget-' + Math.round(kg), 'Time to update your target', `You’ve gone from ${fmtKg(T.kg, S.you.units)} to ${fmtKg(kg, S.you.units)}. The suggested target is now ${int(s.kcal)} kcal (it was ${int(T.kcal)}).`, { act: 'retarget', label: `Use ${int(s.kcal)} kcal` }); }
   if (!S.weights.some(w => w.date >= addDays(today, -14)) && S.goal === 'fat' && daysBetween(S.made, today) >= 14) add(11, 'weigh-' + week, 'Weigh in when you’re ready', 'No weigh-in for two weeks. One a week is enough to see the trend.', { act: 'weigh', label: 'Add weight' });
   if (S.meals.length + trainee >= 15 && daysBetween(S.backupAt || S.made, today) >= 30) add(8, 'backup-' + today.slice(0, 7), 'Save a backup', 'Your log lives only on this device. Save a copy to Files or iCloud Drive so you don’t lose it.', { act: 'backup', label: 'Save a backup' });
 

@@ -3,6 +3,7 @@ import { dayStr, addDays, monday } from './dates.js';
 import { EX } from './exercises.js';
 import { phaseOf, makePlan, makeExtras } from './planner.js';
 import { useMine } from './moves.js';
+import { suggest } from './body.js';
 import { clamp } from './ui.js';
 
 // The storage names, and MyWorkout in old files, are from before the app was renamed. Changing them would lose people's logs.
@@ -13,7 +14,7 @@ const fresh = () => ({
   v: 1, ready: false, made: dayStr(),
   you: { name: '', sex: '', age: 0, cm: 0, kg: 0, activity: 'light', pregnant: false, units: 'metric' },
   goal: 'fit', prefs: { exp: 2, weekdays: [1, 3, 5], mins: 20, focus: [], avoid: [], db: false },
-  target: { kcal: 0, protein: 0, by: 'app', kg: 0 },
+  target: { kcal: 0, protein: 0, by: 'app', kg: 0, cut: null }, // cut: a deficit they set, or null for the suggested one
   // plan is null for people who only log. oldPlan is kept when the plan is switched off.
   plan: null, oldPlan: null, extras: null, weekGoal: 3,
   settings: { voice: true, countReps: true, beeps: true, prepSecs: 10, tempo: {}, level: {}, load: '' },
@@ -46,6 +47,9 @@ export function checkBackup(d) {
   if (badPlan(x.plan) || badPlan(x.oldPlan) || badWorkouts(x.extras)) return 'The plan in this backup uses exercises this version doesn’t have. Update the app first.';
   return '';
 }
+
+/** The suggested target, with their own deficit if they set one. */
+export const suggested = () => suggest(S.you, S.goal, S.target.cut);
 
 // plan on or off
 export function newPlan() {

@@ -1,7 +1,7 @@
 // Generates plans for many combinations of answers and checks time, limits, gear and variety.
 import { makePlan, minutesOf, GOALS, FOCUS, LIMITS, alternatives } from '../docs/js/planner.js';
 import { EX, EXERCISES } from '../docs/js/exercises.js';
-import { suggest, floorFor, ACTIVITY } from '../docs/js/body.js';
+import { suggest, floorFor, maxCut, bmi, ACTIVITY } from '../docs/js/body.js';
 const subsets = a => a.reduce((s, x) => [...s, ...s.map(y => [...y, x])], [[]]);
 const DAYS = [[3], [1, 4], [1, 3, 5], [1, 2, 4, 6], [1, 2, 3, 5, 6], [1, 2, 3, 4, 5, 6], [1, 2, 3, 4, 5, 6, 7]];
 let n = 0, made = 0, off = 0, worst = 0; const bad = new Map(), seen = new Set(), note = (k, v) => { if (!bad.has(k)) bad.set(k, []); if (bad.get(k).length < 4) bad.get(k).push(v); };
@@ -31,6 +31,16 @@ for (const sex of ['m', 'f', '']) for (let kg = 40; kg <= 180; kg += 5) for (con
   if (s.kcal < s.burn && s.kcal < floorFor(sex)) note('below floor', [sex, kg, cm, age, s.kcal]);
   if (s.weekly > .75 + 1e-6 && s.weekly > kg * .0071) note('too fast', [sex, kg, cm, s.weekly]);
   if (s.protein > 220) note('protein high', [kg, cm, s.protein]);
+  // a deficit someone sets themselves stays inside the same limits
+  const you = { sex, kg, cm, age, activity }, max = maxCut(you); if ((age < 18 || bmi(you) < 20) && max) note('deficit allowed', [sex, kg, cm, age]);
+  if (maxCut({ ...you, pregnant: true })) note('deficit in pregnancy', [kg, cm]);
+  if (max && s.burn - s.kcal > max) note('suggestion over the limit', [sex, kg, cm, age, activity, max]);
+  for (const goal of ['fat', 'muscle', 'fit']) for (const cut of [0, 130, 250, 700, 5000]) {
+    const o = suggest(you, goal, cut), got = o.burn - o.kcal;
+    if (got !== Math.min(cut, max)) note('wrong deficit', [sex, kg, cm, age, goal, cut, got]);
+    if (got > 0 && (o.kcal < floorFor(sex) || o.weekly > kg * .01 + 1e-6 || got > 1000)) note('own deficit too big', [sex, kg, cm, age, cut, o.kcal]);
+    if (cut > got && got >= 0 && !o.notes.length) note('no reason given', [sex, kg, cm, age, cut]);
+  }
 }
 for (const [k, v] of bad) console.log('PROBLEM', k, v);
 process.exitCode = bad.size ? 1 : 0;

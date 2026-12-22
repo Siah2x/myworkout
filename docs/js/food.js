@@ -6,6 +6,7 @@ import { readPhoto, putPhoto, delPhoto, forget, getPhoto } from './photos.js';
 import { scan, checksumOk, cleanCode } from './barcode.js';
 import { dayStr, addDays, relDay, hhmm, clock } from './dates.js';
 import { screens, go, back, refresh, replace, bar, tab, top } from './nav.js';
+import { targetSheet } from './settings.js';
 import { $, html, icon, sheet, toast, int, num, clamp, plural, confirmSheet, share } from './ui.js';
 
 let day = dayStr(), seenToday = day;
@@ -25,7 +26,7 @@ screens.food = {
     const now = dayStr(); if (now !== seenToday) { if (day === seenToday) day = now; seenToday = now; }
     const t = dayTotal(day), T = S.target, on = T.by !== 'off' && T.kcal, left = on ? T.kcal - t.kcal : 0, meals = mealsOn(day), w = S.water[day] ?? 0, y = addDays(day, -1);
     return html`<div class="scroll"><div class="col"><header class="row"><button class="icon" data-do="day" data-v="-1" aria-label="Day before">${icon('back')}</button><h1 class="grow center">${relDay(day)}</h1><button class="icon" data-do="day" data-v="1" aria-label="Day after" ${day >= now ? html`disabled style="opacity:.25"` : ''}>${icon('next')}</button></header>
-      <section class="card row" style="gap:18px">${ring(t.kcal, on ? T.kcal : 0)}<div class="grow stack gap8"><p class="strong">${!on ? 'Just logging, no target' : left >= 0 ? `${int(left)} kcal left of ${int(T.kcal)}` : `${int(-left)} kcal over ${int(T.kcal)}`}</p>${macro('Protein', t.p, on ? T.protein : 0)}${on ? html`<div class="row wrap small muted" style="gap:2px 14px"><span style="white-space:nowrap">Carbs ${g1(t.c)} g</span><span style="white-space:nowrap">Fat ${g1(t.f)} g</span></div>` : html`${macro('Carbs', t.c)}${macro('Fat', t.f)}`}</div></section>
+      <section class="card row" style="gap:18px">${ring(t.kcal, on ? T.kcal : 0)}<div class="grow stack gap8"><p class="strong">${!on ? 'Just logging, no target' : left >= 0 ? `${int(left)} kcal left of ${int(T.kcal)}` : `${int(-left)} kcal over ${int(T.kcal)}`}</p>${macro('Protein', t.p, on ? T.protein : 0)}${on ? html`<div class="row wrap small muted" style="gap:2px 14px"><span style="white-space:nowrap">Carbs ${g1(t.c)} g</span><span style="white-space:nowrap">Fat ${g1(t.f)} g</span></div>` : html`${macro('Carbs', t.c)}${macro('Fat', t.f)}`}<button class="btn text sm start" data-do="target">${on ? 'Change target' : 'Set a target'}</button></div></section>
       ${dayBurn(day) ? html`<p class="small muted ico">${icon('flame')}About ${int(dayBurn(day))} kcal burned in workouts. That isn’t added to your target.</p>` : ''}
       <div class="row gap8"><label class="btn fill grow" style="cursor:pointer">${icon('camera')}Take photo<input class="sr" type="file" accept="image/*" capture="environment" name="photo"></label><label class="btn soft" style="cursor:pointer">Library<input class="sr" type="file" accept="image/*" name="photo"></label></div>
       <div class="row gap8"><button class="btn line sm grow" data-do="search">${icon('search')}Search</button><button class="btn line sm grow" data-do="scan">${icon('barcode')}Barcode</button><button class="btn line sm grow" data-do="quick">${icon('edit')}Type it</button></div>
@@ -36,7 +37,7 @@ screens.food = {
   do: {
     day(b) { const d = addDays(day, Number(b.dataset.v)); if (d <= dayStr()) { day = d; refresh(); } },
     water(b) { S.water[day] = clamp((S.water[day] ?? 0) + Number(b.dataset.v), 0, 30); save(); refresh(); },
-    search: () => go('add', { d: draft(), first: true }), scan: () => go('scan', { d: draft(), first: true }),
+    target: targetSheet, search: () => go('add', { d: draft(), first: true }), scan: () => go('scan', { d: draft(), first: true }),
     async quick() { const i = await typeIt(); if (i) { const d = draft({ items: [i] }); store(d); refresh(); toast(`${i.name} added`, 'Undo', () => { S.meals = S.meals.filter(m => m.id !== d.id); save(); refresh(); }); } },
     open(b) { const m = S.meals.find(x => x.id === Number(b.dataset.id)); if (m) go('meal', { d: { ...structuredClone(m), fresh: false } }); },
     copy() { const y = addDays(day, -1), t = Date.now(), added = mealsOn(y).filter(m => m.items.length).map((m, i) => ({ ...structuredClone(m), id: t + i, day, photo: 0 })); S.meals.push(...added); save(); refresh(); toast(`${plural(added.length, 'meal')} copied`, 'Undo', () => { const ids = new Set(added.map(m => m.id)); S.meals = S.meals.filter(m => !ids.has(m.id)); save(); refresh(); }); },

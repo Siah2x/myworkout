@@ -152,7 +152,7 @@ summary { cursor: pointer; } summary.row { list-style: none; } summary.row::-web
 .photo { width: 100%; max-height: 46vh; object-fit: cover; border-radius: 20px; display: block; background: var(--fill); }
 .drops { display: flex; gap: 5px; flex-wrap: wrap; } .drops i { width: 16px; height: 22px; border-radius: 4px 4px 7px 7px; border: 1.5px solid var(--edge); } .drops i.on { background: var(--water); border-color: var(--water); }
 .cam { position: relative; background: #000; border-radius: 20px; overflow: hidden; aspect-ratio: 4 / 3; } .cam video { width: 100%; height: 100%; object-fit: cover; display: block; } .cam::after { content: ""; position: absolute; left: 10%; right: 10%; top: 50%; height: 2px; background: #ff5a36; }
-.step.food { min-width: 150px; } .step.food .icon { width: 44px; } .step.food output { min-width: 56px; }
+.step.food, .step.cut { min-width: 150px; } .step:is(.food, .cut) .icon { width: 44px; } .step:is(.food, .cut) output { min-width: 56px; }
 
 /* progress */
 .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; } .cal i { font-style: normal; font-size: 13px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: var(--raise); color: var(--muted); } .cal i.on, .key i.on { background: var(--main); color: var(--on-main); font-weight: 600; } .cal i.sk, .key i.sk { background: none; box-shadow: inset 0 0 0 1.5px var(--edge); } .cal i.ft { background: none; } .cal i.h { background: none; height: 18px; } .cal i.td { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--sand); }

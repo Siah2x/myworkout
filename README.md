@@ -41,6 +41,7 @@ With or without a plan, you can:
 - See roughly how many calories each activity burned
 - Repeat, edit or delete past workouts
 - Log food by photo, barcode, search or typing
+- Follow a daily calorie target. You can change the deficit or type your own numbers
 - Track your weight, and get short tips based on fixed rules
 
 Calories burned are the activity's usual effort (MET) times your weight times the time it took. Weight you wear counts like body weight. Weight you hold or lift is only noted. You can type in your own number, for example from a watch. Burned calories are never added to your food target.

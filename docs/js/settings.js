@@ -1,11 +1,11 @@
 // Install help, first run, settings and about.
-import { S, APP, save, setWeight, replaceAll, newPlan, newExtras, planOff, planBack, units } from './store.js';
+import { S, APP, save, setWeight, replaceAll, newPlan, newExtras, planOff, planBack, units, suggested } from './store.js';
 import { GOALS, LEVELS } from './planner.js';
 import { move } from './moves.js';
-import { ACTIVITY, suggest, floorFor, kgToLb, lbToKg, fmtKg } from './body.js';
+import { ACTIVITY, suggest, maxCut, fastCut, floorFor, kgToLb, lbToKg, fmtKg } from './body.js';
 import { dayStr, addDays, weekday, dayName } from './dates.js';
 import { screens, go, back, refresh, replace, bar, tab } from './nav.js';
-import { $, html, icon, glass, sheet, toast, num, int, plural, confirmSheet, share } from './ui.js';
+import { $, html, icon, glass, sheet, toast, num, int, clamp, plural, confirmSheet, share } from './ui.js';
 import { picks, daysAndTime, focusAndLimits, prefHandlers } from './workouts.js';
 import { backup, restore } from './progress.js';
 import { clearPhotos } from './photos.js';
@@ -30,7 +30,7 @@ screens.install = {
 
 // first run
 let F = null, step = 0;
-const form = () => F ??= { mode: '', you: structuredClone(S.you), goal: '', prefs: structuredClone(S.prefs), exp: false, week: 3, favs: [] };
+const form = () => F ??= { mode: '', you: structuredClone(S.you), goal: '', cut: null, prefs: structuredClone(S.prefs), exp: false, week: 3, favs: [] };
 const MODES = {
   plan: { name: 'Yes, plan it for me', hint: 'A guided workout for each day you choose, with animated exercises. It adjusts to how you feel.' },
   log: { name: 'No, I’ll log my own', hint: 'Track anything you do: gym, runs, classes, sports. Sets, reps, time, extra weight and calories burned.' },
@@ -42,15 +42,18 @@ function about(y) {
     <label class="f">First name (optional)<input class="in" name="name" value="${y.name}" maxlength="24" autocomplete="given-name"></label>
     <div class="row"><label class="f">Age<input class="in" name="age" inputmode="numeric" value="${y.age || ''}"></label><label class="f">Weight (${u ? 'lb' : 'kg'})<input class="in" name="w" inputmode="decimal" value="${y.kg ? +(u ? kgToLb(y.kg) : y.kg).toFixed(1) : ''}"></label></div>
     ${u ? html`<div class="row"><label class="f">Height (ft)<input class="in" name="ft" inputmode="numeric" value="${ft}"></label><label class="f">(in)<input class="in" name="inch" inputmode="decimal" value="${rest}"></label></div>` : html`<label class="f">Height (cm)<input class="in" name="cm" inputmode="decimal" value="${y.cm ? Math.round(y.cm) : ''}"></label>`}
-    <div class="f">Calorie formula for<div class="seg">${[['f', 'Female'], ['m', 'Male'], ['', 'In between']].map(([k, l]) => html`<button type="button" data-do="sex" data-v="${k}" aria-pressed="${k === y.sex}">${l}</button>`)}</div></div>
+    <div class="f">Calorie formula for<div class="seg">${[['f', 'Female'], ['m', 'Male']].map(([k, l]) => html`<button type="button" data-do="sex" data-v="${k}" aria-pressed="${k === y.sex}">${l}</button>`)}</div></div>
     ${y.sex !== 'm' ? html`<button type="button" class="toggle" role="switch" aria-checked="${y.pregnant}" data-do="preg"><span class="grow">Pregnant or breastfeeding</span><i></i></button>` : ''}
     <h2>Your day, apart from workouts</h2><div class="stack gap8">${picks(ACTIVITY, y.activity, 'activity')}</div><p class="small hot" id="err" role="alert"></p>`;
 }
 const goalDays = n => html`<div class="chips">${[1, 2, 3, 4, 5, 6, 7, 0].map(d => html`<button type="button" class="chip" data-do="week" data-v="${d}" aria-pressed="${d === n}">${d ? plural(d, 'day') : 'No goal'}</button>`)}</div>`;
+const FAST = 'That’s a fast pace. It’s harder to keep up and can cost you muscle. Check with your doctor first.';
+const mostText = max => `${int(max)} kcal is the most the app sets for you. Going further should only happen with a doctor.`;
 function result() {
-  const { you, goal } = F, s = suggest(you, goal);
+  const { you, goal } = F, s = suggest(you, goal, F.cut), cut = s.burn - s.kcal, max = maxCut(you);
   return html`<h1>${you.name ? `${you.name}, here’s` : 'Here’s'} your start</h1>
     <section class="card center"><p class="muted">Food target for the day</p><div class="num huge accent">${int(s.kcal)}</div><p>kcal, with about <b>${s.protein} g</b> protein</p>${s.weekly > .05 ? html`<p class="small muted">At that pace, roughly ${fmtKg(s.weekly, you.units)} a week.</p>` : ''}</section>
+    ${goal === 'fat' && max && !F.off ? html`<section class="card stack gap8"><div class="row between"><span><span class="strong">Daily deficit</span><br><span class="small muted">How far under what you burn</span></span><span class="step cut"><button type="button" class="icon" data-do="cut" data-v="-1" aria-label="Smaller deficit" ${cut <= 0 ? 'disabled' : ''}>${icon('minus')}</button><output>${int(cut)}</output><button type="button" class="icon" data-do="cut" data-v="1" aria-label="Bigger deficit" ${cut >= max ? 'disabled' : ''}>${icon('plus')}</button></span></div>${cut >= max ? html`<p class="small muted">${mostText(max)}</p>` : ''}${fastCut(cut, s.burn) ? html`<p class="small hot">${FAST}</p>` : ''}${F.cut != null ? html`<button type="button" class="btn text sm start" data-do="uncut">Use the suggestion</button>` : ''}</section>` : ''}
     ${s.notes.map(n => html`<p class="note">${n}</p>`)}<p class="muted">You burn about ${int(s.burn)} kcal a day before workouts. That’s an estimate from your age, height, weight and day, so treat the target as a starting point. If a doctor or dietitian gave you a number, use theirs: Settings › Food target.</p>
     <button type="button" class="toggle card" role="switch" aria-checked="${!!F.off}" data-do="off"><span class="grow"><span class="strong">I don’t want a calorie target</span><br><span class="small muted">You can still log food whenever you like.</span></span><i></i></button>
     <p class="small muted">${APP} gives general fitness information, not medical advice. Check with your doctor before starting if you have a heart condition, are pregnant, have been unwell, or haven’t exercised in a long time. Stop if you feel pain, dizziness or chest discomfort.</p>`;
@@ -73,7 +76,7 @@ function readAbout(y, el) {
   if (!(age >= 13 && age <= 100)) return ['age', age > 0 && age < 13 ? `${APP} is for ages 13 and up.` : 'Enter your age in years.'];
   if (!(kg >= 25 && kg <= 350)) return ['w', 'Enter your weight.']; if (!(cm >= 120 && cm <= 230)) return [y.units === 'us' ? 'ft' : 'cm', 'Enter your height.'];
 }
-const showErr = ([n, t]) => { const f = $(`[name=${n}]`), p = $('#err'); f.setAttribute('aria-invalid', 'true'); f.oninput = () => { f.removeAttribute('aria-invalid'); p.textContent = ''; }; (f.closest('.row') ?? f.closest('.f')).after(p); p.textContent = t; f.focus(); f.scrollIntoView({ block: 'center' }); };
+const showErr = ([n, t]) => { const f = $(`[name=${n}]`) ?? $(`[data-do=${n}]`), p = $('#err'); f.setAttribute('aria-invalid', 'true'); f.oninput = () => { f.removeAttribute('aria-invalid'); p.textContent = ''; }; (f.closest('.row') ?? f.closest('.f')).after(p); p.textContent = t; f.focus(); f.scrollIntoView({ block: 'center' }); };
 /** Buttons on the About page, for a draft y. */
 const aboutDo = (y, again) => ({
   units(b) { y.units = b.dataset.v; again(); }, sex(b) { y.sex = b.dataset.v; if (y.sex === 'm') y.pregnant = false; again(); }, preg() { y.pregnant = !y.pregnant; again(); },
@@ -87,10 +90,11 @@ screens.hello = {
     set(b) {
       const k = b.dataset.k, v = b.dataset.v; keep();
       if (k === 'activity') { F.you.activity = v; return refresh(); }
-      if (k === 'mode') F.mode = v; else if (k === 'goal') F.goal = v; else { F.prefs.exp = Number(v); F.exp = true; }
+      if (k === 'mode') F.mode = v; else if (k === 'goal') { if (v !== F.goal) F.cut = null; F.goal = v; } else { F.prefs.exp = Number(v); F.exp = true; }
       refresh(); const at = step; setTimeout(() => { if (F && step === at) screens.hello.do.next(); }, 220); // one answer per page, so go on
     },
     units: flow(b => aboutDo(F.you, refresh).units(b)), sex: flow(b => aboutDo(F.you, refresh).sex(b)), preg: flow(() => aboutDo(F.you, refresh).preg()), off() { F.off = !F.off; refresh(); },
+    cut(b) { const s = suggest(F.you, F.goal, F.cut), now = s.burn - s.kcal, up = Number(b.dataset.v) > 0; F.cut = clamp(up ? Math.floor(now / 50) * 50 + 50 : Math.ceil(now / 50) * 50 - 50, 0, maxCut(F.you)); refresh(); }, uncut() { F.cut = null; refresh(); },
     week(b) { F.week = Number(b.dataset.v); refresh(); }, habit(b) { const v = b.dataset.v; F.favs = F.favs.includes(v) ? F.favs.filter(x => x !== v) : [...F.favs, v]; refresh(); },
     flip: b => prefHandlers(F.prefs, again).flip(b), day: b => prefHandlers(F.prefs, again).day(b), mins: b => prefHandlers(F.prefs, again).mins(b), db: () => prefHandlers(F.prefs, again).db(),
     prev() { keep(); if (step) { step--; refresh(); $('#screen .scroll').scrollTop = 0; } },
@@ -98,10 +102,10 @@ screens.hello = {
     next() {
       const l = pages(), now = l[step];
       if (now === 'mode' && !F.mode || now === 'goal' && !F.goal || now === 'level' && !F.exp) return toast('Pick one to go on.');
-      if (now === 'about') { const e = readAbout(F.you, $('#screen')); if (e) return showErr(e); }
+      if (now === 'about') { const e = readAbout(F.you, $('#screen')); if (e) return showErr(e); if (!F.you.sex) return showErr(['sex', 'Pick Female or Male. The calorie formula needs it.']); }
       if (step < l.length - 1) { step++; refresh(); $('#screen .scroll').scrollTop = 0; return; }
-      const s = suggest(F.you, F.goal), day = dayStr(), plan = F.mode === 'plan';
-      Object.assign(S, { you: F.you, goal: F.goal, prefs: F.prefs, ready: true }); S.target = F.off ? { ...S.target, kcal: 0, protein: 0, by: 'off', kg: F.you.kg } : { kcal: s.kcal, protein: s.protein, by: 'app', kg: F.you.kg };
+      const s = suggest(F.you, F.goal, F.cut), day = dayStr(), plan = F.mode === 'plan';
+      Object.assign(S, { you: F.you, goal: F.goal, prefs: F.prefs, ready: true }); S.target = F.off ? { ...S.target, kcal: 0, protein: 0, by: 'off', kg: F.you.kg } : { kcal: s.kcal, protein: s.protein, by: 'app', kg: F.you.kg, cut: F.cut };
       setWeight(day, F.you.kg);
       if (plan) newPlan(); else { S.plan = null; S.weekGoal = F.week; S.favs = F.favs; newExtras(); }
       F = null; step = 0; navigator.storage?.persist?.().catch(() => {}); tab('home'); if (plan) go('planready');
@@ -121,10 +125,10 @@ screens.me = {
     submit: () => screens.me.do.ok(),
     ok() {
       const e = keepMe(); if (e) return showErr(e);
-      const kg = Y.you.kg, was = S.you.kg; S.you = Y.you; S.goal = Y.goal;
+      const kg = Y.you.kg, was = S.you.kg; S.you = Y.you; if (S.goal !== Y.goal) S.target.cut = null; S.goal = Y.goal;
       if (kg !== was) setWeight(dayStr(), kg);
       let msg = 'Saved';
-      if (S.target.by === 'app') { const s = suggest(S.you, S.goal), old = S.target.kcal; S.target = { kcal: s.kcal, protein: s.protein, by: 'app', kg }; if (s.kcal !== old) msg = `Saved. Your food target is now ${int(s.kcal)} kcal`; }
+      if (S.target.by === 'app') { const s = suggested(), old = S.target.kcal; S.target = { ...S.target, kcal: s.kcal, protein: s.protein, kg }; if (s.kcal !== old) msg = `Saved. Your food target is now ${int(s.kcal)} kcal`; }
       save(); back(); toast(msg);
     },
   },
@@ -135,7 +139,7 @@ const sw = (k, t, sub) => html`<button class="toggle" role="switch" aria-checked
 const link = (d, t, sub = '') => html`<button class="li" data-do="${d}"><span class="grow">${t}${sub ? html`<br><span class="small muted">${sub}</span>` : ''}</span>${icon('next')}</button>`;
 screens.settings = {
   view: () => html`${bar('Settings')}<div class="scroll"><div class="col">
-    <div class="card list">${link('me', 'About me', `${fmtKg(S.you.kg, S.you.units)}${S.plan ? '' : `, goal: ${GOALS[S.goal].name.toLowerCase()}`}`)}${link('target', 'Food target', S.target.by === 'off' ? 'Off' : `${int(S.target.kcal)} kcal, ${S.target.protein} g protein${S.target.by === 'me' ? ', set by you' : ''}`)}</div>
+    <div class="card list">${link('me', 'About me', `${fmtKg(S.you.kg, S.you.units)}${S.plan ? '' : `, goal: ${GOALS[S.goal].name.toLowerCase()}`}`)}${link('target', 'Food target', S.target.by === 'off' ? 'Off' : `${int(S.target.kcal)} kcal, ${S.target.protein} g protein${S.target.by === 'me' ? ', set by you' : S.target.cut ? `, ${int(Math.min(S.target.cut, maxCut(S.you)))} kcal deficit` : ''}`)}</div>
     <h2>Workouts</h2><div class="card list"><button class="toggle" role="switch" aria-checked="${!!S.plan}" data-do="planning"><span class="grow">Daily workout plan<br><span class="small muted">${S.plan ? 'On. You can log extra workouts too.' : 'Off. You log what you do.'}</span></span><i></i></button>
       ${S.plan ? link('plan', 'My plan', `${GOALS[S.goal].name}, ${plural(S.plan.workouts.length, 'day')} a week, ${S.prefs.mins} min`) : link('weekly', 'Weekly goal', S.weekGoal ? `${plural(S.weekGoal, 'active day')} a week` : 'None')}
       <div class="set">Weights and gear in<div class="seg">${[['kg', 'Kilograms'], ['lb', 'Pounds']].map(([k, l]) => html`<button data-do="load" data-v="${k}" aria-pressed="${units().load === k}">${l}</button>`)}</div></div>${link('remind', 'Workout reminders', 'Adds your workout days to your calendar')}</div>
@@ -166,13 +170,43 @@ async function weeklySheet() {
   const n = await sheet('Weekly goal', html`<p class="muted">How many days a week do you want to be active?</p>${goalDays(S.weekGoal)}`, { week: (b, c) => c(Number(b.dataset.v)) });
   if (n != null) { S.weekGoal = n; save(); refresh(); }
 }
-async function targetSheet() {
-  const s = suggest(S.you, S.goal), T = S.target, fl = floorFor(S.you.sex);
-  const r = await sheet('Food target', html`<form class="stack"><div class="row"><label class="f">Calories (kcal)<input class="in" name="k" inputmode="numeric" value="${T.kcal || ''}"></label><label class="f">Protein (g)<input class="in" name="p" inputmode="numeric" value="${T.protein || ''}"></label></div><p class="small hot" id="err" role="alert"></p><button class="btn fill wide">Save my numbers</button>${s ? html`<button type="button" class="btn soft wide" data-do="app">Use the suggestion: ${int(s.kcal)} kcal, ${s.protein} g</button>${s.notes.map(n => html`<p class="small muted">${n}</p>`)}` : ''}<button type="button" class="btn text wide" data-do="off">No target, just log</button></form>`, {
-    app: (_, c) => c({ kcal: s.kcal, protein: s.protein, by: 'app' }), off: (_, c) => c({ kcal: 0, protein: 0, by: 'off' }),
-    submit: (f, c, d) => { const k = num(f.elements.k.value), p = f.elements.p.value.trim() ? num(f.elements.p.value) : 0, bad = t => { $('#err', d).textContent = t; }; if (!(k >= 800 && k <= 6000)) return bad('Enter a number between 800 and 6,000.'); if (!(p >= 0 && p <= 400)) return bad('Enter protein in grams.'); if (k < fl && !d.dataset.ok) { d.dataset.ok = 1; return bad(`Under ${int(fl)} kcal should only be on a doctor’s advice. If yours set this number, tap Save again.`); } c({ kcal: Math.round(k), protein: Math.round(p), by: 'me' }); },
+/** Edits the food target. Calories and deficit follow each other. */
+export async function targetSheet() {
+  const auto = suggest(S.you, S.goal), T = S.target, fl = floorFor(S.you.sex), max = auto ? maxCut(S.you) : 0, on = T.by !== 'off'; let typed = '';
+  const pace = k => {
+    if (!auto || !(k > 0)) return ''; const cut = auto.burn - k;
+    return Math.abs(cut) < 25 ? 'That’s about what you burn, so your weight should stay steady.' : cut < 0 ? `That’s ${int(-cut)} kcal over what you burn.` : `${int(cut)} kcal under what you burn, roughly ${fmtKg(cut * 7 / 7700, S.you.units)} a week.${fastCut(cut, auto.burn) ? ` ${FAST}` : ''}`;
+  };
+  const show = (d, k, c) => { d.querySelectorAll('[data-do=cut]').forEach(b => b.setAttribute('aria-pressed', String(c !== '' && Number(b.dataset.v) === c))); $('#pace', d).textContent = pace(k); $('#err', d).textContent = ''; delete d.dataset.ok; };
+  const now = on && auto && T.kcal ? auto.burn - T.kcal : '', start = now >= 0 ? now : '';
+  const byCut = (d, c, own) => { // own: they typed it, so leave the box alone
+    const f = $('form', d).elements, s = suggest(S.you, S.goal, c); typed = 'c'; if (!own) f.c.value = c;
+    f.k.value = s.kcal; if (T.by !== 'me' && f.p.dataset.own !== '1') f.p.value = s.protein; show(d, s.kcal, c);
+  };
+  const r = await sheet('Food target', html`<form class="stack">${auto ? html`<p class="muted">You burn about ${int(auto.burn)} kcal a day before workouts.</p>` : ''}
+    <div class="row top"><label class="f">Calories a day<input class="in" name="k" inputmode="numeric" maxlength="5" autocomplete="off" value="${T.kcal || ''}"></label>${max ? html`<label class="f">Deficit<input class="in" name="c" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="0" value="${start}"></label>` : ''}</div>
+    ${max ? html`<div class="chips">${[0, 250, 500, 750].filter(v => v <= max).map(v => html`<button type="button" class="chip" data-do="cut" data-v="${v}" aria-pressed="${v === start}">${v ? `${v} under` : 'No deficit'}</button>`)}</div>` : auto && !auto.notes.length ? html`<p class="small muted">The app doesn’t set a deficit here, because it would take you under ${int(fl)} kcal.</p>` : ''}
+    <p class="small muted" id="pace" aria-live="polite">${on ? pace(T.kcal) : ''}</p>
+    <label class="f">Protein (g)<input class="in" name="p" inputmode="numeric" maxlength="3" autocomplete="off" value="${T.protein || ''}"></label><p class="small hot" id="err" role="alert"></p><button class="btn fill wide">Save</button>${auto ? html`<button type="button" class="btn soft wide" data-do="app">Use the suggestion: ${int(auto.kcal)} kcal, ${auto.protein} g</button>${auto.notes.map(n => html`<p class="small muted">${n}</p>`)}` : ''}<button type="button" class="btn text wide" data-do="off">No target, just log</button></form>`, {
+    app: (_, c) => c({ kcal: auto.kcal, protein: auto.protein, by: 'app', cut: null }), off: (_, c) => c({ kcal: 0, protein: 0, by: 'off', cut: null }),
+    cut: (b, _, d) => byCut(d, Number(b.dataset.v)),
+    'input:c': (el, _, d) => { const v = el.value.trim() ? num(el.value) : 0; if (v >= 0 && v <= max) byCut(d, Math.round(v), true); else { typed = 'c'; $('#pace', d).textContent = ''; $('#err', d).textContent = v > max ? mostText(max) : 'Enter the deficit as a number.'; } },
+    'input:k': (el, _, d) => { const k = num(el.value), c = auto && k > 0 && k <= auto.burn ? auto.burn - Math.round(k) : ''; typed = 'k'; const f = el.form.elements.c; if (f) f.value = c; show(d, k, c); },
+    'input:p': el => { typed ||= 'p'; el.dataset.own = '1'; },
+    submit(f, c, d) {
+      const k = num(f.elements.k.value), p = f.elements.p.value.trim() ? num(f.elements.p.value) : 0, bad = t => { $('#err', d).textContent = t; };
+      if (!typed && on) return c();
+      if (!(p >= 0 && p <= 400)) return bad('Enter protein in grams.');
+      if (typed === 'c') {
+        const v = f.elements.c.value.trim() ? num(f.elements.c.value) : 0; if (!(v >= 0)) return bad('Enter the deficit as a number.'); if (v > max) return bad(mostText(max));
+        const cut = Math.round(v), s = suggest(S.you, S.goal, cut); if (!p || Math.round(p) === s.protein) return c({ kcal: s.kcal, protein: s.protein, by: 'app', cut });
+      }
+      if (!(k >= 800 && k <= 6000)) return bad('Enter a number between 800 and 6,000.');
+      if (k < fl && !d.dataset.ok) { d.dataset.ok = 1; return bad(`Under ${int(fl)} kcal should only be on a doctor’s advice. If yours set this number, tap Save again.`); }
+      c({ kcal: Math.round(k), protein: Math.round(p), by: 'me', cut: null });
+    },
   });
-  if (r) { S.target = { ...r, kg: S.you.kg }; save(); refresh(); toast('Target saved'); }
+  if (r) { S.target = { ...r, kg: S.you.kg }; save(); refresh(); toast(r.by === 'off' ? 'Target switched off' : `Target set to ${int(r.kcal)} kcal`); }
 }
 async function remind() {
   let days = S.plan ? Object.keys(S.plan.week).map(Number).sort() : [1, 3, 5];
