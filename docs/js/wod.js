@@ -7,6 +7,7 @@ import { screens, go, back, refresh, replace, bar, tab, top } from './nav.js';
 import { $, html, icon, glass, sheet, toast, num, plural } from './ui.js';
 import { level } from './glass.js';
 import { tile, box } from './log.js';
+import { shareRow, shareWorkout } from './share.js';
 import { sound } from './player.js';
 
 const wod = id => S.wods.find(w => w.id === id);
@@ -14,6 +15,11 @@ const wod = id => S.wods.find(w => w.id === id);
 const clockNow = () => { const w = S.clock && wod(S.clock.wod); return w ? { c: S.clock, w } : null; };
 const bestOf = w => ranking(S.history, w)[0]?.h.wod;
 const toFront = w => { S.wods = [w, ...S.wods.filter(x => x.id !== w.id)]; };
+/** Adds a workout from a friend. If the name is taken, it gets a number. */
+export function addWod(w) {
+  const names = new Set(S.wods.map(x => x.name.toLowerCase())); let name = w.name; for (let n = 2; names.has(name.toLowerCase()); n++) name = `${w.name.slice(0, 36)} ${n}`;
+  const mine = { ...newWod(), ...w, name, id: `w-${Date.now()}` }; toFront(mine); return mine;
+}
 const FULL = 'This device is out of space for the app. Delete some old photos or make a backup.';
 
 // the running clock
@@ -198,7 +204,7 @@ screens.wod = {
     const u = units(), c = S.clock?.wod === w.id ? S.clock : null, list = ranking(S.history, w), just = p.just && S.history.find(h => h.id === p.just), over = c && capOf(w) && elapsed(c, w.cap) >= w.cap * 1000, shown = p.all ? list : list.slice(0, 10);
     return html`${bar(w.name, c ? '' : html`<button class="icon" data-do="edit" aria-label="Edit this workout">${icon('edit')}</button>`)}<div class="scroll"><div class="col">
       ${just ? posted(just, list) : ''}${watch(w, c, list[0]?.h.wod)}
-      <h2>${headline(w)}</h2><div class="card list">${w.items.map(i => html`<div class="li rest"><span class="grow"><span class="strong">${amountText(w, i)}</span> ${i.name}</span>${i.kg ? html`<span class="right">${loadText(i.kg, u)}</span>` : ''}</div>`)}${w.vest ? html`<div class="li rest"><span class="grow">Weighted vest</span><span class="right">${loadText(w.vest, u)}</span></div>` : ''}</div>${w.note ? html`<p class="small muted">${w.note}</p>` : ''}
+      <h2>${headline(w)}</h2><div class="card list">${w.items.map(i => html`<div class="li rest"><span class="grow"><span class="strong">${amountText(w, i)}</span> ${i.name}</span>${i.kg ? html`<span class="right">${loadText(i.kg, u)}</span>` : ''}</div>`)}${w.vest ? html`<div class="li rest"><span class="grow">Weighted vest</span><span class="right">${loadText(w.vest, u)}</span></div>` : ''}</div>${w.note ? html`<p class="small muted">${w.note}</p>` : ''}${c ? '' : shareRow(w)}
       <div class="row between base"><h2>High scores</h2><button class="btn text sm" data-do="hand">${icon('plus')}Add by hand</button></div>
       ${list.length ? html`<div class="card list">${shown.map(({ h, place }) => { const day = h.day === dayStr() ? 'Today' : fmtDay(h.day, { day: 'numeric', month: 'short', year: 'numeric' }), score = scoreText(h.wod); return html`<button class="li" data-do="score" data-id="${h.id}" aria-label="Number ${place}: ${score}, ${day}${h.note ? `, ${h.note}` : ''}. Change it"><span class="place ${place === 1 ? 'first' : ''}">${place}</span><span class="grow"><span class="num score">${score}</span>${place === 1 ? html` <span class="tagged ok">best</span>` : ''}<br><span class="small muted clip">${[day, h.note].filter(Boolean).join(' · ')}</span></span><span class="muted" style="display:grid">${icon('edit')}</span></button>`; })}</div>${list.length > shown.length ? html`<button class="btn text" data-do="all">Show all ${list.length}</button>` : ''}` : html`<p class="card muted">No scores yet. They stay on this device unless you send them with your log.</p>`}</div></div>
       <div class="foot">${!c ? html`<button class="btn sand big wide" data-do="start">${icon('play')}Start</button>` : c.on ? html`<button class="btn fill big wide" data-do="stop">Stop</button>` : html`${over ? '' : html`<button class="btn line big grow" data-do="start">Go on</button>`}<button class="btn fill big grow" data-do="post">Post score</button>`}</div>`;
@@ -206,7 +212,7 @@ screens.wod = {
   ready(_, { id }) { if (S.clock?.wod === id && S.clock.on) run(); },
   leave(p) { p.just = 0; if (S.clock?.wod === p.id && S.clock.on) toast('The stopwatch keeps running'); },
   do: {
-    edit: (_, { id }) => go('wodedit', { d: { ...newWod(), ...structuredClone(wod(id)) } }), all(_, p) { p.all = true; refresh(); },
+    share: (_, { id }) => shareWorkout(wod(id)), edit: (_, { id }) => go('wodedit', { d: { ...newWod(), ...structuredClone(wod(id)) } }), all(_, p) { p.all = true; refresh(); },
     async start(_, p) {
       if (twice()) return; const w = wod(p.id), other = clockNow(), mine = other?.w === w && other.c;
       if (other && !mine) {

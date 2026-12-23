@@ -42,7 +42,7 @@ With or without a plan, you can:
 - Add a weighted vest, ankle weights, a backpack or other gear to each activity, in pounds or kilograms
 - See roughly how many calories each activity burned
 - Repeat, edit or delete past workouts
-- Share a workout as a QR code or a link, and scan a friend's to add it to yours
+- Share any workout as a QR code or a link, and scan a friend's to add it to yours
 - Build timed workouts, run them with the stopwatch and keep a high score list for each one
 - Log food by photo, barcode, search or typing
 - Follow a daily calorie target. You can change the deficit or type your own numbers
@@ -54,7 +54,7 @@ Timed workouts are the kind people do in CrossFit training: a list of movements 
 
 Food photos are recognized on your phone, and the app only suggests a dish name. You confirm the food and the portion, and the calories come from a table. It's often wrong on mixed plates. Don't use it to check for allergens.
 
-To share a workout, open it and tap Share your workout. Your friend opens Hourglass, taps + and Scan a workout, and points the camera at your screen. They see what's in it before they add it. If they're not with you, send the link or a picture of the code instead. On an iPhone, the Camera app opens these codes in the browser, which can't add anything to the app on the Home Screen, so scan from inside the app or copy the link and paste it there. Timed workouts can't be shared this way yet.
+To share a workout, open it and tap Share your workout. Your friend opens Hourglass, taps + and Scan a workout, and points the camera at your screen. They see what's in it before they add it. If they're not with you, send the link or a picture of the code instead. On an iPhone, the Camera app opens these codes in the browser, which can't add anything to the app on the Home Screen, so scan from inside the app or copy the link and paste it there. Timed workouts work the same way. Your scores aren't in the code.
 
 All calorie numbers are estimates, and none of this is medical advice.
 

@@ -5,6 +5,8 @@ import { move, burn, wornKg, fromLoad, toLoad, loadText, timeText } from './move
 // kind: 'time' (fastest wins) or 'amrap' (most rounds in cap seconds wins). scheme: reps that change each round, such as [21, 15, 9].
 // Each item is { id, name, n, u, kg }. n = 0 means no amount, or the scheme if there is one.
 export const KINDS = ['time', 'amrap'];
+/** Whether this is a timed workout, not a guided or logged one. */
+export const isTimed = w => KINDS.includes(w?.kind);
 export const UNITS = { r: 'reps', m: 'meters', km: 'km', mi: 'miles', cal: 'cal', s: 'sec' };
 const METERS = { m: 1, km: 1000, mi: 1609.344 }, DAY = 86400;
 export const newWod = () => ({ id: '', name: '', kind: 'time', rounds: 1, scheme: null, cap: 1200, items: [], vest: 0, note: '' });

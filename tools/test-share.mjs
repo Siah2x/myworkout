@@ -5,6 +5,7 @@ import { readQR } from '../docs/js/qr-read.js';
 import { makePlan, minutesOf, GOALS, GUIDES, guide } from '../docs/js/planner.js';
 import { allMoves, move, GEAR, useMine, totals, autoName } from '../docs/js/moves.js';
 import { EX, EXERCISES } from '../docs/js/exercises.js';
+import { KNOWN, UNITS, known, newWod, differs, headline, entryFor, wodOf, badTimed } from '../docs/js/timed.js';
 let bad = 0, n = 0; const ok = (what, x, extra = '') => { n++; if (!x) { bad++; if (bad < 40) console.log('PROBLEM', what, extra); } }, same = (what, a, b, extra) => ok(what, JSON.stringify(a) === JSON.stringify(b), extra ?? `${JSON.stringify(a)}\n   not ${JSON.stringify(b)}`);
 let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, int = (a, b) => a + Math.floor(rnd() * (b - a + 1)), pick = l => l[int(0, l.length - 1)];
 const DIGITS = '0123456789ABCDEFGHIJKLMNOPQRSTUV', E = (id, o) => ({ id, name: move(id).name, sets: [], secs: 0, m: 0, eff: 1, gear: [], note: '', ...o });
@@ -48,6 +49,28 @@ const mine = { kind: 'log', name: '', items: [{ id: 'my-1766112345678-0', name: 
 same('own activity', mw.items[0].mine, { name: 'Stairs at work', icon: '🔥', t: 't', met: 7 }); ok('its id is left out', mw.items[0].id === ''); same('and it can be shared on', unpack(pack(mw)).w, mw); useMine(() => []);
 same('one that was deleted since', unpack(pack(mine)).w.items[0].name, 'Stairs at work');
 
+// timed workouts
+const timed = KNOWN.flatMap(k => ['m', 'f'].flatMap(sex => [{ load: 'lb', dist: 'mi' }, { load: 'kg', dist: 'km' }].map(u => ({ ...known(k.key, sex, u), id: 'w-1766112345678' }))));
+for (let i = 0; i < 800; i++) {
+  const kind = pick(['time', 'amrap']), scheme = kind === 'time' && rnd() < .4 ? Array.from({ length: int(2, 30) }, () => int(1, 60)) : null;
+  timed.push({ ...newWod(), id: 'w-1766112345678', name: pick(['Saturday sprint', 'Fran 2', 'Día 3 💪', 'A'.repeat(40)]), kind, scheme, rounds: scheme ? scheme.length : kind === 'time' ? int(1, 99) : 1, cap: int(30, 10800), vest: rnd() < .3 ? int(1, 60) / 2.20462 : 0, note: PRIVATE[1], who: PRIVATE[0], items: Array.from({ length: int(1, 9) }, () => {
+    const m = pick(allMoves()), u = pick(Object.keys(UNITS)); return { id: m.id, name: m.name, n: rnd() < .15 ? 0 : ['km', 'mi'].includes(u) ? pick([.125, .25, .5, 1, 1.5, 3.1, 26.2]) : u === 'm' ? pick([50, 400, 12.5, 100000]) : int(1, 1000), u, kg: rnd() < .4 ? int(5, 300) / 2.20462 : 0 };
+  }) });
+}
+const tcore = (w, kg = true) => [w.kind, w.kind === 'time' ? w.scheme : null, w.kind === 'amrap' ? w.cap : w.scheme ? 0 : w.rounds, kg ? r2(w.vest) : 0, w.items.map(i => [i.id, i.name, i.n, i.u, kg ? r2(i.kg) : 0])]; let wide = 0;
+for (const t of timed) for (const loads of [true, false]) {
+  const code = pack(t, { loads }), { w } = readCode(linkFor(code)); same('timed name', w.name, t.name); same('timed workout', tcore(w), tcore(t, loads)); same('what to do reads the same', headline(w), headline(t));
+  same('timed: only known fields', [Object.keys(w).sort(), Object.keys(w.items[0]).sort()], [['cap', 'items', 'kind', 'name', 'note', 'rounds', 'scheme', 'vest'], ['id', 'kg', 'n', 'name', 'u']]); const s = JSON.stringify(w); ok('timed: nothing private', !w.note && !PRIVATE.some(p => p !== '912' && s.includes(p)), s);
+  ok('the app can keep it', !badTimed({ history: [], wods: [{ ...w, id: 'w-1' }] })); same('timed: can be shared on', pack(w, { loads }), code); same('timed: same id again', idFor(unpack(pack(w)).w), idFor(w));
+}
+for (const t of timed.slice(0, KNOWN.length * 4)) wide = Math.max(wide, makeQR(linkFor(pack(t)), { max: 13 })?.v ?? 99); ok('well-known workouts are easy to scan', wide <= 7, wide);
+const fran = timed[0]; ok('a change gives another id', idFor(fran) !== idFor({ ...fran, scheme: [21, 15, 10] }) && idFor(fran) !== idFor({ ...fran, vest: 9 }) && idFor(fran) === idFor({ ...fran, name: 'Other', id: 'w-2', note: 'x' }));
+const posted = entryFor(fran, { secs: 192, eff: 2, day: PRIVATE[3], time: '18:10', note: PRIVATE[1] }, 80); same('from a posted score, without the score', pack(wodOf(posted)), pack(fran));
+useMine(() => [{ id: 'my-1766112345678-0', name: 'Sled push', icon: '🛷', t: 'd', met: [6.4, 8, 10], mine: true }]); const sled = { ...newWod(), name: 'Sleds', items: [{ id: 'my-1766112345678-0', name: 'Sled push', n: 50, u: 'm', kg: 60 }] }, sw = unpack(pack(sled)).w;
+same('timed: own activity', sw.items, [{ id: '', name: 'Sled push', n: 50, u: 'm', kg: 60, mine: { name: 'Sled push', icon: '🛷', t: 'd', met: 8 } }]); ok('timed: its id is left out', !pack(sled).includes('MY')); same('timed: own activity shared on', unpack(pack(sw)).w, sw); useMine(() => []);
+for (const [u, t] of [['r', 's'], ['m', 'd'], ['mi', 'd'], ['cal', 't'], ['s', 't']]) same('timed: one that was deleted since', unpack(pack({ ...sled, items: [{ ...sled.items[0], u }] })).w.items[0].mine.t, t);
+ok('timed: too many movements', pack({ ...fran, items: Array.from({ length: 41 }, () => fran.items[0]) }) === null);
+
 // the same workout has the same id
 const one = plans[0], again = unpack(pack({ ...one, kind: 'guided' })).w; ok('same id twice', idFor(again) === idFor(unpack(pack({ ...one, kind: 'guided' })).w)); ok('same id when renamed', idFor({ ...again, name: 'Other' }) === idFor(again));
 ok('different workouts differ', new Set(logs.map(l => idFor(unpack(pack(l)).w))).size === new Set(logs.map(l => pack({ ...l, name: '' }))).size); ok('ids look right', /^s-[0-9a-z]+$/.test(idFor(again)));
@@ -61,6 +84,7 @@ let slipped = 0; for (let i = 0; i < 4000; i++) { const d = [...good]; for (let 
 const body = digits(good).slice(0, -3); same('sealing works here', sealed(body), good);
 same('newer version', unpack(sealed([2, ...body.slice(1)])).why, 'newer'); same('newer kind', unpack(sealed([1, 9, ...body.slice(2)])).why, 'newer'); same('extra details at the end are ignored', unpack(sealed([...body, 4, 4, 4])).w, again);
 const letters = s => [...s].map(c => c.charCodeAt(0) - 96);
+for (const [d, why, what] of [[[8, 1, 1], 'newer', 'unknown part'], [[3, 5, 1], 'newer', 'two ways to score'], [[2, 1, 5, 1], 'part', 'one number of reps'], [[0, 1, 0], 'part', 'no movements'], [[0, 1, 1, 16, 0], 'newer', 'unknown detail'], [[0, 1, 1, 0, ...letters('newmove'), 0, 0], 'newer', 'unknown movement'], [[0, 1, 1, 0, ...letters('squat'), 0, 6], 'newer', 'unknown unit'], [[0, 1, 1, 2, ...letters('squat'), 0, 0], 'part', 'cut short']]) same(`timed: ${what}`, unpack(sealed([1, 3, 1, 0, ...d])).why, why);
 same('unknown exercise', unpack(sealed([1, 1, 1, 0, 1, 3, 1, 0, 0, 1, ...letters('newmove'), 0, 4])).why, 'newer'); same('unknown activity', unpack(sealed([1, 2, 1, 0, 1, 2, 1, ...letters('newsport'), 0, 5])).why, 'newer');
 for (const id of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) { const p = pack({ kind: 'guided', name: 'x', blocks: [{ name: 'A', rounds: 1, rest: 5, items: [{ ex: id, reps: 5 }] }] }); ok('odd exercise ids', !unpack(p).w, id); }
 
@@ -69,21 +93,26 @@ const wild = unpack(pack({ kind: 'guided', name: 'N'.repeat(500), blocks: [{ nam
 ok('big numbers are held back', wild.name.length <= 50 && wild.blocks[0].name.length <= 40 && wild.blocks[0].rounds <= 20 && wild.blocks[0].rest <= 600 && wild.blocks[0].roundRest <= 600 && wild.blocks[0].items[0].reps <= 500 && wild.blocks[0].items[1].secs <= 3600, JSON.stringify(wild));
 const sly = unpack(pack({ kind: 'log', name: 'a\u202Eb\u0000c\u200Bd\n\n e' + '\u0301'.repeat(30), items: [{ id: '', name: 'x', mine: { name: '<img src=x onerror=alert(1)>', icon: '<b>', t: 't', met: 900 }, sets: [], secs: 1e9, m: 1e9, eff: 9, gear: [{ g: 'nope', name: '__proto__', kg: 1e6 }] }] })).w;
 ok('hidden characters go', !/[\u202e\u0000\u200b\n]/.test(sly.name) && [...sly.name].length < 15, JSON.stringify(sly.name)); ok('a picture is a picture', sly.items[0].mine.icon === '🏅'); ok('limits hold', sly.items[0].mine.met <= 20 && sly.items[0].secs <= 172800 && sly.items[0].m <= 1e6 && sly.items[0].eff <= 2 && sly.items[0].gear[0].kg <= 700, JSON.stringify(sly));
-const t0 = Date.now(); let read = 0; const kinds = {};
+const heavy = unpack(pack({ kind: 'time', name: 'N'.repeat(500), rounds: 1e6, scheme: null, vest: 1e7, items: [{ id: 'squat', n: 1e9, u: 'r', kg: 1e7 }, { id: 'run', n: 1e5 + .5, u: 'm', kg: 0 }] })).w, capped = v => unpack(pack({ kind: 'amrap', name: '', cap: v, vest: 0, items: [{ id: 'squat', n: 5, u: 'r', kg: 0 }] })).w.cap;
+ok('timed: big numbers are held back', heavy.name.length <= 50 && heavy.rounds === 99 && heavy.vest <= 700 && heavy.items[0].n <= 1e5 && heavy.items[0].kg <= 1000 && heavy.items[1].n <= 1e5, JSON.stringify(heavy)); same('timed: time limits too', [capped(1), capped(1e9)], [30, 10800]);
+const t0 = Date.now(); let read = 0; const kinds = {}, tbody = timed.slice(0, 40).map(t => digits(pack(t)).slice(0, -3));
 for (let i = 0; i < 60000; i++) {
-  const d = i % 3 ? [...body] : [1, int(1, 2), ...Array.from({ length: int(3, 120) }, () => int(0, 31))]; if (i % 3) for (let k = int(1, 6); k > 0; k--) d[int(2, d.length - 1)] = int(0, 31); let r; try { r = unpack(sealed(d)); } catch (e) { ok('never breaks', false, `${e} ${sealed(d)}`); continue; }
+  const d = i % 3 ? i % 3 === 1 ? [...pick(tbody)] : [...body] : [1, int(1, 3), ...Array.from({ length: int(3, 120) }, () => int(0, 31))]; if (i % 3) for (let k = int(1, 6); k > 0; k--) d[int(2, d.length - 1)] = int(0, 31); let r; try { r = unpack(sealed(d)); } catch (e) { ok('never breaks', false, `${e} ${sealed(d)}`); continue; }
   if (!r.w) { kinds[r.why] = (kinds[r.why] ?? 0) + 1; continue; } read++; const { w } = r;
   if (w.kind === 'guided') ok('only what the player can run', w.blocks.length && w.blocks.every(b => b.items.length && b.rounds >= 1 && b.rounds <= 20 && b.items.every(x => EX[x.ex] && !!x.reps !== !!x.secs)) && minutesOf(w) > 0 && minutesOf(w) < 6e4 && !badShared([{ id: 'a', ...w }]), JSON.stringify(w));
+  else if (w.kind !== 'log') ok('only what the stopwatch can run', !badTimed({ history: [], wods: [{ id: 'a', ...w }] }) && w.items.every(e => move(e.id) || e.mine) && headline(w) && Number.isFinite(entryFor(w, { secs: 100, rounds: 2, reps: 1, eff: 1, day: '2026-01-01', time: '10:00' }, 70).kcal), JSON.stringify(w));
   else ok('only what the log can open', w.items.length && w.items.every(e => (move(e.id) || e.mine) && e.sets.length <= 30) && Number.isFinite(totals(w, 70).kcal) && !badShared([{ id: 'a', ...w }]), JSON.stringify(w));
 }
 ok('quick to refuse', Date.now() - t0 < 20000); ok('a huge code is refused', readCode(linkFor('1'.repeat(1e6))).why === 'other');
 ok('too long to send', pack({ kind: 'log', name: 'x', items: Array.from({ length: 41 }, () => E('run', { secs: 60 })) }) === null); ok('40 activities are fine', unpack(pack({ kind: 'log', name: 'x', items: Array.from({ length: 40 }, () => E('run', { secs: 60 })) })).w.items.length === 40);
 for (const b of [{}, [null], [{ id: 1 }], [{ id: 'a', name: 'b', kind: 'guided', blocks: [] }], [{ id: 'a', name: 'b', kind: 'log', items: [{}] }], [{ id: 'a', name: 'b', kind: 'zzz' }]]) ok('damaged backups are noticed', badShared(b), JSON.stringify(b)); ok('older backups have none', !badShared(undefined));
 
-// codes made when this came out must always work
+// codes that are out there must always work
 for (const [code, [id, w]] of [
   ['11SC57JRUAR3FI5UCRG1IKRU20311501A13BJ0H533K1S32JHL1K0U1GC1EB0R50SDPR69E9J85I01A01GLJ8LG0O2MQ3', ["s-db397r1mpdtbk",{"kind":"guided","name":"Legs & core, part 2","blocks":[{"name":"Warm-up","rounds":1,"rest":5,"items":[{"ex":"jacks","secs":40}]},{"name":"Main circuit","rounds":3,"rest":20,"roundRest":60,"items":[{"ex":"squat","reps":15},{"ex":"plank","secs":45}]},{"name":"My finisher","rounds":1,"rest":10,"items":[{"ex":"pushup","reps":20}]}],"focus":"Squats, forearm plank, push-ups"}]],
   ['12SGLJ8R41PRVQQKV1031225E380352AIVF516GNN121U1E0ILE0ST5OOJ12M5JK0RO3FK85I0S25CK01OCI11SJK19IJ0VLILV100M4OL2EUK', ["s-p3zbmpfe208k",{"kind":"log","name":"Push day 💪","items":[{"id":"bench","name":"Bench press","sets":[{"r":10,"kg":40.82},{"r":10,"kg":40.82},{"r":6,"kg":60},{"s":30}],"secs":0,"m":0,"eff":2,"gear":[],"note":""},{"id":"run","name":"Running","sets":[],"secs":1500,"m":5000,"eff":0,"gear":[{"g":"vest","kg":9.07},{"g":"other","name":"Belt","worn":true,"kg":2}],"note":""},{"id":"","name":"Stairs","sets":[],"secs":600,"m":0,"eff":1,"gear":[],"note":"","mine":{"name":"Stairs","icon":"🔥","t":"t","met":7}}]}]],
+  ['13S6I1EUCR851M95I063L1F9RO338K8ILJK5I00LTG10GLCCLG006ILE03QFVJ4', ["s-tqoavy1o08ue0",{"kind":"time","name":"Fran, heavier","rounds":3,"scheme":[21,15,9],"cap":1200,"items":[{"id":"thruster","name":"Thrusters","n":0,"u":"r","kg":43.09},{"id":"pullup","name":"Pull-ups","n":0,"u":"r","kg":0},{"id":"run","name":"Running","n":0.25,"u":"mi","kg":0}],"vest":9.07,"note":""}]],
+  ['13SCLE38R2I51B01UU23BSJC54RGLJ80VNVMV101G51I3GNN1219I29B504F2GC1EB05T2F1T', ["s-11di7x6jo0bpd",{"kind":"amrap","name":"Lunch break","rounds":1,"scheme":null,"cap":750,"items":[{"id":"","name":"Sled push","n":50,"u":"m","kg":60,"mine":{"name":"Sled push","icon":"🛷","t":"d","met":8}},{"id":"airbike","name":"Air bike","n":15,"u":"cal","kg":0},{"id":"plank","name":"Forearm plank","n":45,"u":"s","kg":0}],"vest":0,"note":""}]],
 ]) { same('a code from version 1', unpack(code).w, w); same('keeps its id', idFor(unpack(code).w), id); }
 
 // making and reading QR codes. These were made by another program, to check the reader against.
@@ -112,5 +141,5 @@ const VIEWS = { straight: {}, small: { px: 3.2, soft: .8 }, turned: { roll: 33 }
 for (const [name, view] of Object.entries(VIEWS)) { let got = 0; const l = [plans[3], plans[40], plans[90]].map(g => linkFor(pack({ ...g, kind: 'guided' }))).concat(linkFor(pack(logs[5]))); for (const t of l) { const q = makeQR(t, { max: 13 }); if ([0, 1, -1.5, 2, -3].some(d => readQR(photo(q, { ...view, pitch: (view.pitch ?? 0) + d, yaw: (view.yaw ?? 0) + d / 2 })) === t)) got++; } line.push(`${name} ${got}/${l.length}`); ok(`camera view, ${name}`, got === l.length, got); }
 let ghosts = 0; for (let k = 0; k < 12; k++) { const w = 500, data = new Uint8ClampedArray(w * w * 4), s = int(2, 14); const cell = Array.from({ length: 63001 }, () => rnd() < .5 ? 40 : 210); for (let i = 0; i < w * w; i++) { data.fill(cell[(Math.floor(i / w / s) * 251 + Math.floor(i % w / s)) % 63001] + rnd() * 20, i * 4, i * 4 + 3); data[i * 4 + 3] = 255; } if (readQR({ data, width: w, height: w }) != null) ghosts++; } ok('nothing read from random squares', !ghosts, ghosts);
 console.log(line.join(', '));
-console.log(`${plans.length} guided and ${logs.length} logged workouts, largest guided code ${most * 4 + 17} squares, ${n} checks, ${bad} problems`);
+console.log(`${plans.length} guided and ${logs.length} logged and ${timed.length} timed workouts, largest guided code ${most * 4 + 17} squares, ${n} checks, ${bad} problems`);
 process.exitCode = bad ? 1 : 0;
